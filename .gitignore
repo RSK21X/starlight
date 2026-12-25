@@ -1,0 +1,7 @@
+build/
+dist/
+external/JUCE/
+.DS_Store
+*.user
+*.suo
+*.log
