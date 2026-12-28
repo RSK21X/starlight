@@ -1,6 +1,7 @@
 build/
 dist/
 external/JUCE/
+landing/.taste-skill/
 .DS_Store
 *.user
 *.suo

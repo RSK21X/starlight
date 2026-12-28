@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>starlight — 4 Gradient Candidates</title>
+  <style>
+    @font-face {
+      font-family: "StarlightLatin";
+      src: url("assets/fonts/Inter-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-display: swap;
+      unicode-range: U+0000-024F, U+2000-206F, U+00B7;
+    }
+    @font-face {
+      font-family: "StarlightLatin";
+      src: url("assets/fonts/Inter-SemiBold.ttf") format("truetype");
+      font-weight: 600;
+      font-display: swap;
+      unicode-range: U+0000-024F, U+2000-206F, U+00B7;
+    }
+    @font-face {
+      font-family: "StarlightCJK";
+      src: url("assets/fonts/NotoSansSC-Medium.otf") format("opentype");
+      font-weight: 500;
+      font-display: swap;
+      size-adjust: 96%;
+      unicode-range: U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #111313;
+      color: #f0f0eb;
+      font-family: "StarlightLatin", "StarlightCJK", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: 28px;
+    }
+
+    .head {
+      max-width: 1360px;
+      margin: 0 auto 22px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .head h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .head p {
+      margin: 0;
+      font-size: 13px;
+      color: #a1ada7;
+    }
+
+    .grid {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(240, 240, 235, 0.14);
+      background: #111313;
+    }
+
+    .card canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .label {
+      position: absolute;
+      left: 18px;
+      bottom: 16px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .label-num {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      opacity: 0.72;
+      margin-bottom: 3px;
+    }
+
+    .label-name {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .label-sub {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      opacity: 0.78;
+    }
+
+    .card.is-light .label {
+      color: #171d1b;
+    }
+
+    .card.is-dark .label {
+      color: #f0f0eb;
+    }
+  </style>
+</head>
+<body>
+  <div class="head">
+    <h1>starlight · Gradient Candidates (Plugin UI Palette · OKLab WebGL2)</h1>
+    <p>Pick one direction to build into the landing page in full.</p>
+  </div>
+
+  <div class="grid">
+    <article class="card is-dark">
+      <canvas data-preset="0"></canvas>
+      <div class="label">
+        <span class="label-num">01</span>
+        <h2 class="label-name">Moss Silk · 苔藓丝绸</h2>
+        <p class="label-sub">Soft satin folds in deep organic sage &amp; mist</p>
+      </div>
+    </article>
+
+    <article class="card is-dark">
+      <canvas data-preset="1"></canvas>
+      <div class="label">
+        <span class="label-num">02</span>
+        <h2 class="label-name">Glasshouse Ribbed · 温室压花玻璃</h2>
+        <p class="label-sub">Fluted vertical glass refracting teal, sage &amp; warm amber</p>
+      </div>
+    </article>
+
+    <article class="card is-dark">
+      <canvas data-preset="2"></canvas>
+      <div class="label">
+        <span class="label-num">03</span>
+        <h2 class="label-name">LFO Thread · 轨道丝线</h2>
+        <p class="label-sub">Curving ribbon of fine threads in teal, amber &amp; violet</p>
+      </div>
+    </article>
+
+    <article class="card is-light">
+      <canvas data-preset="3"></canvas>
+      <div class="label">
+        <span class="label-num">04</span>
+        <h2 class="label-name">Ceramic Grain · 矿物微粒</h2>
+        <p class="label-sub">Sunlit mineral porcelain with scattered botanical grain</p>
+      </div>
+    </article>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function hexToRgb(hex) {
+      const c = hex.replace("#", "");
+      return [
+        parseInt(c.slice(0, 2), 16) / 255,
+        parseInt(c.slice(2, 4), 16) / 255,
+        parseInt(c.slice(4, 6), 16) / 255
+      ];
+    }
+
+    // 4 Starlight Plugin UI Palettes (derived directly from src/ui/Theme.h)
+    const PRESETS = [
+      {
+        // 0: Moss Silk (Mesh + Silk, Dark Organic Starlight)
+        mode: 0,
+        colors: ["#111313", "#1A2922", "#28523F", "#4B916B", "#DCE8D7", "#111313"]
+      },
+      {
+        // 1: Glasshouse Ribbed (Off-center Radial + Ribbed Glass, Analogous Starlight)
+        mode: 1,
+        colors: ["#111313", "#18292B", "#267C85", "#4B916B", "#E0A878", "#DCE8D7"]
+      },
+      {
+        // 2: LFO Thread (Ribbon + Thread, Complementary Starlight)
+        mode: 2,
+        colors: ["#111313", "#267C85", "#DCE8D7", "#E0A878", "#AE9EE0", "#111313"]
+      },
+      {
+        // 3: Ceramic Grain (Mesh + Grain, Light Mineral Ceramic Starlight)
+        mode: 3,
+        colors: ["#ECEEEB", "#DCE8D7", "#8CC4A3", "#E0A878", "#AE9EE0", "#ECEEEB"]
+      }
+    ];
+
+    const VS = `#version 300 es
+      in vec2 a_pos;
+      out vec2 v_uv;
+      void main() {
+        v_uv = a_pos * 0.5 + 0.5;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    // Single unified WebGL2 fragment shader:
+    // 1) Compute shape scalar t (0..1)
+    // 2) Apply surface modifier to t + lighting
+    // 3) Convert t to color via true OKLab interpolation
+    const FS = `#version 300 es
+      precision highp float;
+      in vec2 v_uv;
+      out vec4 outColor;
+
+      uniform vec2 u_res;
+      uniform float u_dpr;
+      uniform float u_time;
+      uniform int u_mode;
+      uniform vec3 u_colors[6];
+
+      // --- sRGB <-> Linear <-> OKLab ---
+      vec3 srgbToLinear(vec3 c) {
+        return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+      }
+      vec3 linearToSrgb(vec3 c) {
+        c = clamp(c, 0.0, 1.0);
+        return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+      }
+      vec3 linearToOklab(vec3 c) {
+        float l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b;
+        float m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b;
+        float s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b;
+        float l_ = pow(max(l, 0.0), 1.0 / 3.0);
+        float m_ = pow(max(m, 0.0), 1.0 / 3.0);
+        float s_ = pow(max(s, 0.0), 1.0 / 3.0);
+        return vec3(
+          0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+          1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+          0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_
+        );
+      }
+      vec3 oklabToLinear(vec3 lab) {
+        float l_ = lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z;
+        float m_ = lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z;
+        float s_ = lab.x - 0.0894841775 * lab.y - 1.2914855480 * lab.z;
+        float l = l_ * l_ * l_;
+        float m = m_ * m_ * m_;
+        float s = s_ * s_ * s_;
+        return vec3(
+          +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+        );
+      }
+
+      vec3 samplePaletteOklab(float t) {
+        float x = clamp(t, 0.0, 1.0) * 5.0;
+        int idx = int(floor(x));
+        idx = clamp(idx, 0, 4);
+        float f = fract(x);
+        if (x >= 5.0) { idx = 4; f = 1.0; }
+        vec3 a = linearToOklab(srgbToLinear(u_colors[idx]));
+        vec3 b = linearToOklab(srgbToLinear(u_colors[idx + 1]));
+        return linearToSrgb(oklabToLinear(mix(a, b, f)));
+      }
+
+      // --- Static hash & smooth value noise ---
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      // --- Shapes returning scalar t in [0, 1] ---
+      float shapeMesh(vec2 uv, float tm) {
+        // 5 soft points: dark anchored bottom-left (behind text), bright upper-right
+        vec2 pts[5];
+        float vals[5];
+        pts[0] = vec2(0.14 + 0.06 * sin(tm * 0.42), 0.16 + 0.05 * cos(tm * 0.35)); vals[0] = 0.04;
+        pts[1] = vec2(0.32 + 0.08 * cos(tm * 0.31), 0.72 + 0.07 * sin(tm * 0.44)); vals[1] = 0.34;
+        pts[2] = vec2(0.76 + 0.08 * sin(tm * 0.37), 0.78 + 0.06 * cos(tm * 0.29)); vals[2] = 0.78;
+        pts[3] = vec2(0.84 + 0.06 * cos(tm * 0.41), 0.28 + 0.08 * sin(tm * 0.33)); vals[3] = 0.56;
+        pts[4] = vec2(0.52 + 0.09 * sin(tm * 0.28), 0.46 + 0.07 * cos(tm * 0.39)); vals[4] = 0.22;
+
+        float wSum = 0.0;
+        float vSum = 0.0;
+        for (int i = 0; i < 5; i++) {
+          float d = length(uv - pts[i]);
+          float w = 1.0 / pow(d + 0.26, 2.8);
+          wSum += w;
+          vSum += w * vals[i];
+        }
+        return clamp(vSum / wSum, 0.0, 1.0);
+      }
+
+      float shapeRadial(vec2 uv, float tm) {
+        // Off-center near top-right corner, dark stays bottom-left behind text
+        vec2 center = vec2(0.82 + 0.07 * sin(tm * 0.38), 0.80 + 0.06 * cos(tm * 0.32));
+        float aspect = u_res.x / max(u_res.y, 1.0);
+        float d = length((uv - center) * vec2(aspect * 0.78, 1.0));
+        return clamp(1.0 - d * 0.92, 0.0, 1.0);
+      }
+
+      // Ribbon returns (t_across_band, signed_dist_normalized, mask)
+      vec3 shapeRibbon(vec2 uv, float tm) {
+        float bigWave = 0.14 * sin(uv.x * 3.8 - tm * 0.42);
+        float fastWave = 0.055 * sin(uv.x * 9.2 + tm * 0.68);
+        float centerY = 0.54 + bigWave + fastWave;
+        float halfBand = 0.21; // ~42% height
+        float rel = (uv.y - centerY) / halfBand; // -1..1
+        float t = clamp(rel * 0.5 + 0.5, 0.0, 1.0);
+        float edgeMask = smoothstep(1.05, 0.58, abs(rel));
+        return vec3(t, rel, edgeMask);
+      }
+
+      void main() {
+        vec2 uv = v_uv;
+        vec2 px = gl_FragCoord.xy / max(u_dpr, 1.0); // CSS pixels
+        float tm = u_time;
+
+        // Subtle anti-banding dither (invisible)
+        float microDither = (hash21(gl_FragCoord.xy) - 0.5) / 255.0;
+        vec3 col = vec3(0.0);
+
+        if (u_mode == 0) {
+          // 01: MOSS SILK (Mesh + Silk satin folds)
+          float baseT = shapeMesh(uv, tm);
+          float warp = vnoise(uv * 2.8 + vec2(tm * 0.08, -tm * 0.05)) * 1.4;
+          float wave = sin((uv.x * 3.2 + uv.y * 4.4 + warp) * 2.1 - tm * 0.35);
+          float wave2 = sin((uv.x * 5.8 - uv.y * 2.6 + warp * 1.2) * 1.6 + tm * 0.25);
+          float h = wave * 0.65 + wave2 * 0.35;
+
+          // Approximate upward light derivative along fold height
+          float eps = 0.008;
+          float warpUp = vnoise((uv + vec2(0.0, eps)) * 2.8 + vec2(tm * 0.08, -tm * 0.05)) * 1.4;
+          float hUp = sin(((uv.x) * 3.2 + (uv.y + eps) * 4.4 + warpUp) * 2.1 - tm * 0.35) * 0.65
+                    + sin(((uv.x) * 5.8 - (uv.y + eps) * 2.6 + warpUp * 1.2) * 1.6 + tm * 0.25) * 0.35;
+          float slope = (hUp - h) / eps;
+
+          float t = clamp(baseT + h * 0.095, 0.0, 1.0);
+          col = samplePaletteOklab(t);
+
+          // Satin fold lighting + faint sheen in darks
+          float spec = smoothstep(0.4, 4.2, slope) * 0.16;
+          float shade = smoothstep(-0.4, -4.2, slope) * 0.22;
+          col = col * (1.0 - shade) + vec3(0.86, 0.91, 0.87) * spec;
+        }
+        else if (u_mode == 1) {
+          // 02: GLASSHOUSE RIBBED (Off-center Radial + 45px Ribbed Glass)
+          float ribW = 45.0;
+          float ribIdx = floor(px.x / ribW);
+          float ribU = fract(px.x / ribW); // 0..1 inside each rib
+
+          // Squeeze a wider slice into each rib and slant it so image breaks per rib
+          float refractOffset = (ribU - 0.5) * 0.125;
+          float slantY = (ribU - 0.5) * 0.055;
+          vec2 sampleUv = vec2(clamp((ribIdx * ribW + ribW * 0.5) / (u_res.x / max(u_dpr, 1.0)) + refractOffset, 0.0, 1.0),
+                               clamp(uv.y + slantY, 0.0, 1.0));
+
+          float t = shapeRadial(sampleUv, tm);
+          col = samplePaletteOklab(t);
+
+          // Thin bright highlight on left edge of rib, soft shadow on right edge
+          float leftEdge = exp(-ribU * 18.0) * 0.22;
+          float rightShadow = smoothstep(0.55, 1.0, ribU) * 0.26;
+          col = col * (1.0 - rightShadow) + vec3(0.92, 0.95, 0.92) * leftEdge;
+        }
+        else if (u_mode == 2) {
+          // 03: LFO THREAD (Curved Ribbon + ~10px curving threads)
+          vec3 rib = shapeRibbon(uv, tm);
+          float t = rib.x;
+          float rel = rib.y;
+          float mask = rib.z;
+
+          // Map distance across band into ~10px repeating thread lanes
+          float bandPx = (u_res.y / max(u_dpr, 1.0)) * 0.42;
+          float threadCount = max(8.0, bandPx / 10.0);
+          float lane = fract(t * threadCount);
+          float distToLine = abs(lane - 0.5) * 2.0; // 0 at line center, 1 between lines
+
+          // Thicker in middle of ribbon, thinner toward dark edges
+          float thickness = mix(0.08, 0.46, mask);
+          float lineMask = 1.0 - smoothstep(thickness * 0.6, thickness, distToLine);
+
+          vec3 bg = u_colors[0];
+          vec3 threadCol = samplePaletteOklab(t);
+          col = mix(bg, threadCol, lineMask * mask);
+        }
+        else {
+          // 04: CERAMIC GRAIN (Light Studio Mesh + 1.5px static color-index scatter grain)
+          float baseT = shapeMesh(uv, tm);
+          vec2 grainCell = floor(px / 1.5);
+          float g = (hash21(grainCell) - 0.5) * 0.16; // shifts color index, NEVER grey overlay
+          float t = clamp(baseT + g, 0.0, 1.0);
+          col = samplePaletteOklab(t);
+        }
+
+        outColor = vec4(clamp(col + microDither, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    function initCanvas(canvas, preset) {
+      const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+      if (!gl) return;
+
+      function compile(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      }
+
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+      gl.linkProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const locPos = gl.getAttribLocation(prog, "a_pos");
+      gl.enableVertexAttribArray(locPos);
+      gl.vertexAttribPointer(locPos, 2, gl.FLOAT, false, 0, 0);
+
+      const uRes = gl.getUniformLocation(prog, "u_res");
+      const uDpr = gl.getUniformLocation(prog, "u_dpr");
+      const uTime = gl.getUniformLocation(prog, "u_time");
+      const uMode = gl.getUniformLocation(prog, "u_mode");
+      const uColors = gl.getUniformLocation(prog, "u_colors");
+
+      const flatColors = new Float32Array(18);
+      preset.colors.forEach((h, i) => {
+        const rgb = hexToRgb(h);
+        flatColors[i * 3 + 0] = rgb[0];
+        flatColors[i * 3 + 1] = rgb[1];
+        flatColors[i * 3 + 2] = rgb[2];
+      });
+
+      let visible = true;
+      let start = performance.now();
+
+      function render(now) {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.round(rect.width * dpr));
+        const h = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        gl.viewport(0, 0, w, h);
+        gl.useProgram(prog);
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uDpr, dpr);
+        gl.uniform1f(uTime, reduced ? 4.2 : (now - start) * 0.001);
+        gl.uniform1i(uMode, preset.mode);
+        gl.uniform3fv(uColors, flatColors);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      const io = new IntersectionObserver((entries) => {
+        visible = entries[0].isIntersecting;
+      });
+      io.observe(canvas);
+
+      function loop(now) {
+        if (visible) render(now);
+        if (!reduced) requestAnimationFrame(loop);
+      }
+      render(start);
+      if (!reduced) requestAnimationFrame(loop);
+      window.addEventListener("resize", () => render(performance.now()));
+    }
+
+    document.querySelectorAll("canvas[data-preset]").forEach((el) => {
+      const idx = parseInt(el.dataset.preset, 10);
+      initCanvas(el, PRESETS[idx]);
+    });
+  })();
+  </script>
+</body>
+</html>
