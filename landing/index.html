@@ -1,290 +1,79 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>starlight — a living playground for sound collage</title>
-  <meta name="description" content="starlight is a sound-collage instrument for macOS and Windows. Drop up to eight loops, shape rhythm with spatial gravity, and capture 24-bit WAV or MIDI.">
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>starlight</title>
+<meta name="description" content="Arrange up to eight audio loops by moving planets. Try starlight in your browser, or download the instrument for macOS and Windows.">
+<link rel="stylesheet" href="styles.css?v=1798459294304">
 </head>
 <body>
-  <a class="skip-link" href="#main" data-i18n="skipToContent">Skip to content</a>
-  <canvas id="ceramicGrainBg" class="grain-bg-canvas" aria-hidden="true"></canvas>
-
-  <!-- Sparse centered-axis navigation -->
-  <header class="site-header">
-    <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
-    <div class="header-inner">
-      <a class="wordmark" href="#top">starlight</a>
-
-      <nav class="site-nav" id="siteNav" aria-label="Primary">
-        <a href="#axis" data-nav-target="axis" data-i18n="navGarden">Garden</a>
-        <a href="#chapter-relay" data-nav-target="relay" data-i18n="navRelay">Relay</a>
-        <a href="#interface" data-nav-target="interface" data-i18n="navInterface">Interface</a>
-        <a href="#formats" data-nav-target="formats" data-i18n="navFormats">Formats</a>
-        <span class="nav-seed" id="navSeed" aria-hidden="true"></span>
-      </nav>
-
-      <div class="header-utils">
-        <div class="flat-seg lang-seg" id="langSeg" role="group" aria-label="Language">
-          <button type="button" class="flat-btn is-active" data-lang-opt="en">EN</button>
-          <button type="button" class="flat-btn" data-lang-opt="zh">中文</button>
-        </div>
-
-        <button type="button" class="eclipse-btn gravity-magnet" id="themeToggle" aria-label="Toggle light or dark theme" aria-pressed="false" title="Toggle theme">
-          <svg class="eclipse-svg" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-            <defs>
-              <mask id="eclipseMask">
-                <rect x="0" y="0" width="24" height="24" fill="#ffffff"></rect>
-                <circle class="eclipse-cutout" cx="21" cy="7" r="6.2" fill="#000000"></circle>
-              </mask>
-            </defs>
-            <g class="sun-rays" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <line x1="12" y1="2.4" x2="12" y2="4.6"></line>
-              <line x1="12" y1="19.4" x2="12" y2="21.6"></line>
-              <line x1="2.4" y1="12" x2="4.6" y2="12"></line>
-              <line x1="19.4" y1="12" x2="21.6" y2="12"></line>
-              <line x1="5.2" y1="5.2" x2="6.8" y2="6.8"></line>
-              <line x1="17.2" y1="17.2" x2="18.8" y2="18.8"></line>
-              <line x1="18.8" y1="5.2" x2="17.2" y2="6.8"></line>
-              <line x1="6.8" y1="17.2" x2="5.2" y2="18.8"></line>
-            </g>
-            <circle class="eclipse-disc" cx="12" cy="12" r="5.6" fill="currentColor" mask="url(#eclipseMask)"></circle>
-          </svg>
-        </button>
-
-        <button type="button" class="btn-ceramic btn-compact mobile-menu-btn" id="menuToggle" aria-expanded="false" aria-controls="mobileNav" data-i18n="navMenu">Menu</button>
-      </div>
-    </div>
-
-    <nav class="mobile-nav" id="mobileNav" aria-label="Mobile navigation" hidden>
-      <a href="#axis" data-i18n="navGarden">Garden</a>
-      <a href="#chapter-relay" data-i18n="navRelay">Relay</a>
-      <a href="#interface" data-i18n="navInterface">Interface</a>
-      <a href="#formats" data-i18n="navFormats">Formats</a>
-    </nav>
-  </header>
-
-  <main id="main">
-    <!-- ====================================================================
-         ACT I: Centered Opening — Anchoring the Vertical Visual Axis
-         ==================================================================== -->
-    <section class="hero-axis" id="top">
-      <div class="hero-center">
-        <span class="status-tag hero-stagger" style="--d:0" data-i18n="heroBadge">VST3 · Standalone</span>
-        <h1 class="hero-title hero-stagger" style="--d:1" data-i18n="heroTitle">a living playground for sound collage</h1>
-        <p class="hero-lead hero-stagger" style="--d:2" data-i18n="heroLead">
-          Drop up to eight loops into an organic gravity field. Shape how often each sound speaks by distance, weave slices through an exclusive rhythmic relay, and export 24-bit WAV or MIDI.
-        </p>
-        <div class="hero-actions hero-stagger" style="--d:3">
-          <a class="btn-bloom gravity-magnet" href="#axis" id="heroListenBtn">
-            <span class="bloom-fill" aria-hidden="true"></span>
-            <span class="bloom-spore" aria-hidden="true"></span>
-            <span class="bloom-label" data-i18n="heroPrimaryCta">Play the organism</span>
-          </a>
-          <a class="btn-ceramic gravity-magnet" href="#interface" data-i18n="heroSecondaryCta">See the interface</a>
-        </div>
-      </div>
-      <div class="axis-stem stem-reveal" aria-hidden="true"></div>
-    </section>
-
-    <!-- ====================================================================
-         ACT II: Sticky Central Axis Scrollytelling (WebGL2 Metaball Field)
-         ==================================================================== -->
-    <section class="axis-stage" id="axis" aria-label="Interactive Sonic Organism">
-      <div class="axis-grid">
-        <!-- Left Rail: Chapters 01 & 03 -->
-        <div class="axis-rail rail-left">
-          <article class="story-card is-active" id="chapter-gravity" data-chapter="0">
-            <span class="chapter-num">01 / <span data-i18n="ch1Name">GRAVITY</span></span>
-            <h2 class="chapter-title" data-i18n="ch1Title">distance is weight</h2>
-            <p class="chapter-body" data-i18n="ch1Body">
-              Drag any spore closer to the central seed to raise its presence. Spatial gravity shapes selection probability only—leaving your volume, pan, and tone untouched.
-            </p>
-          </article>
-
-          <article class="story-card" id="chapter-lfo" data-chapter="2">
-            <span class="chapter-num">03 / <span data-i18n="ch3Name">ORBITAL LFOS</span></span>
-            <h2 class="chapter-title" data-i18n="ch3Title">living modulation threads</h2>
-            <p class="chapter-body" data-i18n="ch3Body">
-              Draw a flexible thread from LFO 1 or LFO 2 onto any sound orb to swell its weight over bars, or onto the center seed to shift rhythmic density in sync with your song.
-            </p>
-          </article>
-        </div>
-
-        <!-- CENTER AXIS: Sticky WebGL2 Metaball + Ripple + Verlet Canvas -->
-        <div class="axis-center">
-          <div class="sticky-organism">
-            <div class="organism-bar">
-              <div class="bar-group">
-                <button type="button" class="btn-play btn-compact gravity-magnet" id="pgPlayBtn" aria-pressed="false">
-                  <span class="play-visual" aria-hidden="true">
-                    <svg class="play-icon" width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
-                      <polygon points="3.5,1.8 14,8 3.5,14.2"></polygon>
-                    </svg>
-                    <span class="mini-eq">
-                      <i></i><i></i><i></i><i></i>
-                    </span>
-                  </span>
-                  <span id="pgPlayLabel" data-i18n="pgPlay">Listen</span>
-                </button>
-                <button type="button" class="btn-collide btn-compact gravity-magnet" id="pgCollideBtn">
-                  <span class="collide-ripple" aria-hidden="true"></span>
-                  <svg class="collide-star" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
-                    <path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36"></path>
-                  </svg>
-                  <span data-i18n="pgCollide">Collide</span>
-                </button>
-              </div>
-
-              <div class="bar-group">
-                <div class="flat-seg" role="group" aria-label="Rhythm division" id="pgRateGroup">
-                  <button type="button" class="flat-btn" data-rate="1/4">1/4</button>
-                  <button type="button" class="flat-btn is-active" data-rate="1/8">1/8</button>
-                  <button type="button" class="flat-btn" data-rate="1/16">1/16</button>
-                  <button type="button" class="flat-btn" data-rate="1/8T">1/8T</button>
-                </div>
-
-                <div class="flat-seg" role="group" aria-label="Selection feel" id="pgRoutingGroup">
-                  <button type="button" class="flat-btn is-active" data-routing="gravity" data-i18n="pgGravity">Gravity</button>
-                  <button type="button" class="flat-btn" data-routing="round-robin" data-i18n="pgRoundRobin">Turns</button>
-                  <button type="button" class="flat-btn" data-routing="random" data-i18n="pgRandom">Wild</button>
-                </div>
-
-                <div class="flat-seg" role="group" aria-label="Transition" id="pgTransitionGroup">
-                  <button type="button" class="flat-btn" data-transition="choke" data-i18n="pgChoke">Choke</button>
-                  <button type="button" class="flat-btn is-active" data-transition="xfade" data-i18n="pgXfade">Fade</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Dual-layer GPU WebGL2 Metaball/Ripple Field + 2D Verlet/UI Overlay -->
-            <div class="organism-viewport" id="organismViewport">
-              <canvas id="webglCanvas" class="layer-canvas" width="680" height="500" aria-hidden="true"></canvas>
-              <canvas id="overlayCanvas" class="layer-canvas" width="680" height="500" aria-label="Interactive WebGL2 Botanica Sound Organism"></canvas>
-              <div class="chapter-indicator" id="chapterIndicator">01 · GRAVITY</div>
-            </div>
-
-            <div class="organism-seq">
-              <div class="seq-meta">
-                <span class="mono-label" id="pgReadout">1/8 · 116 BPM · Gravity · Fade</span>
-                <div class="seq-weights" id="pgWeights"></div>
-              </div>
-              <div class="seq-grid" id="pgStepGrid" role="list" aria-label="16-step slice sequence"></div>
-            </div>
-
-            <div class="organism-foot">
-              <span data-i18n="pgHint">Drag spores toward center · Click center to collide · Double-click to freeze</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Rail: Chapters 02 & 04 -->
-        <div class="axis-rail rail-right">
-          <article class="story-card" id="chapter-relay" data-chapter="1">
-            <span class="chapter-num">02 / <span data-i18n="ch2Name">EXCLUSIVE RELAY</span></span>
-            <h2 class="chapter-title" data-i18n="ch2Title">eight loops, never muddy</h2>
-            <p class="chapter-body" data-i18n="ch2Body">
-              One voice shines per step across 22 straight, triplet, and dotted divisions—cutting cleanly with Choke or blending with a silky 3–10 ms Micro-XFade. Switch to polyphonic layering anytime.
-            </p>
-          </article>
-
-          <article class="story-card" id="chapter-freeze" data-chapter="3">
-            <span class="chapter-num">04 / <span data-i18n="ch4Name">HARMONY &amp; FREEZE</span></span>
-            <h2 class="chapter-title" data-i18n="ch4Title">keep what feels right</h2>
-            <p class="chapter-body" data-i18n="ch4Body">
-              Melodies harmonize automatically to your target key while drums remain untouched. Double-click any orb to freeze it, save four Variations (A–D), and bounce 24-bit WAV or MIDI.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <div class="axis-stem axis-stem-mid stem-reveal" aria-hidden="true"></div>
-
-    <!-- ====================================================================
-         ACT III: Centered Real Plugin Interface Gallery
-         ==================================================================== -->
-    <section class="interface-axis" id="interface">
-      <div class="axis-section-head motion-reveal">
-        <span class="chapter-num" data-i18n="uiTag">THE INSTRUMENT</span>
-        <h2 class="axis-title" data-i18n="uiTitle">inside starlight</h2>
-        <p class="axis-sub" data-i18n="uiSub">
-          Inspect the actual plugin views—from the organic canvas and contextual inspectors to the 16-step precision timeline and bilingual sample curation.
-        </p>
-
-        <div class="flat-seg ui-tabs" role="tablist" aria-label="Plugin interface views">
-          <button type="button" class="flat-btn is-active" role="tab" aria-selected="true" data-ui="canvas" data-i18n="tabCanvas">Canvas</button>
-          <button type="button" class="flat-btn" role="tab" aria-selected="false" data-ui="source" data-i18n="tabSource">Source</button>
-          <button type="button" class="flat-btn" role="tab" aria-selected="false" data-ui="relay" data-i18n="tabRelay">Relay</button>
-          <button type="button" class="flat-btn" role="tab" aria-selected="false" data-ui="lfo" data-i18n="tabLfo">Orbital LFO</button>
-          <button type="button" class="flat-btn" role="tab" aria-selected="false" data-ui="timeline" data-i18n="tabTimeline">Timeline</button>
-          <button type="button" class="flat-btn" role="tab" aria-selected="false" data-ui="mix" data-i18n="tabMix">Custom Mix (中文)</button>
-        </div>
-      </div>
-
-      <figure class="centered-plate motion-reveal">
-        <img
-          id="uiShowcaseImg"
-          src="assets/images/ui-canvas.png"
-          alt="starlight Sonic Organism canvas"
-          width="2240"
-          height="1440"
-          loading="lazy"
-          decoding="async"
-        >
-        <figcaption class="plate-caption" id="uiShowcaseCaption" data-i18n="capCanvas">
-          Sonic Organism canvas — drop up to 8 WAV, AIFF, or FLAC loops, balance gravity by position, and audition Variations A–D.
-        </figcaption>
-      </figure>
-    </section>
-
-    <div class="axis-stem axis-stem-mid stem-reveal" aria-hidden="true"></div>
-
-    <!-- ====================================================================
-         ACT IV: Centered Formats & Quiet Footer
-         ==================================================================== -->
-    <section class="formats-axis" id="formats">
-      <div class="axis-section-head motion-reveal">
-        <span class="chapter-num" data-i18n="fmtTag">SPECIFICATIONS</span>
-        <h2 class="axis-title" data-i18n="getTitle">ready for your studio</h2>
-      </div>
-
-      <dl class="centered-specs">
-        <div class="spec-row motion-reveal" style="--d:0">
-          <dt data-i18n="compatFormatLabel">Formats</dt>
-          <dd data-i18n="compatFormatVal">VST3 Instrument &amp; Standalone App</dd>
-        </div>
-        <div class="spec-row motion-reveal" style="--d:1">
-          <dt data-i18n="compatSysLabel">Systems</dt>
-          <dd data-i18n="compatSysVal">macOS 14+ (Apple Silicon) &amp; Windows (64-bit)</dd>
-        </div>
-        <div class="spec-row motion-reveal" style="--d:2">
-          <dt data-i18n="compatAudioLabel">Audio &amp; Export</dt>
-          <dd data-i18n="compatAudioVal">WAV, AIFF, FLAC input · 24-bit WAV &amp; MIDI export</dd>
-        </div>
-        <div class="spec-row motion-reveal" style="--d:3">
-          <dt data-i18n="compatLangLabel">Interface</dt>
-          <dd data-i18n="compatLangVal">English &amp; 简体中文 · Light &amp; Dark Studio themes</dd>
-        </div>
-      </dl>
-
-      <div class="closing-cta">
-        <a class="btn-bloom gravity-magnet" href="#axis" id="returnOrganismBtn">
-          <span class="bloom-fill" aria-hidden="true"></span>
-          <span class="bloom-spore" aria-hidden="true"></span>
-          <span class="bloom-label" data-i18n="getPrimaryBtn">Return to the organism</span>
-        </a>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <span class="wordmark">starlight</span>
-    <span class="footer-note" data-i18n="footerSub">a living playground for sound collage</span>
-  </footer>
-
-  <script src="i18n.js"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+<canvas id="ceramicGrainBg"></canvas>
+<div class="shade"></div>
+<canvas id="sky"></canvas>
+<div id="space">
+  <canvas id="matter"></canvas>
+  <button class="planet"></button><button class="planet"></button><button class="planet"></button><button class="planet"></button>
+  <button id="sun" data-label="shuffle"></button>
+</div>
+<canvas id="dust"></canvas>
+<header>
+<button class="brand" data-go="0"><svg viewBox="0 0 42 42" width="38" height="38" fill="currentColor" aria-hidden="true"><path d="M21 0C23 17 25 19 42 21C25 23 23 25 21 42C19 25 17 23 0 21C17 19 19 17 21 0Z"/><ellipse cx="21" cy="21" rx="21" ry="8" transform="rotate(-38 21 21)" fill="none" stroke="currentColor"/></svg>starlight</button>
+<div class="tools">
+<button id="sound"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span><span id="soundText"></span></button>
+<a class="repo" href="https://github.com/RSK21X/starlight" target="_blank" rel="noopener" aria-label="GitHub · RSK21X/starlight" title="GitHub">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.4 11.4 0 0 0-3.6 22.2c.57.1.78-.25.78-.55v-2.1c-3.18.69-3.85-1.35-3.85-1.35-.52-1.32-1.27-1.67-1.27-1.67-1.04-.71.08-.7.08-.7 1.15.08 1.75 1.18 1.75 1.18 1.02 1.75 2.67 1.24 3.32.95.1-.74.4-1.24.73-1.52-2.54-.29-5.21-1.27-5.21-5.64 0-1.25.44-2.27 1.18-3.07-.12-.29-.51-1.45.11-3.02 0 0 .97-.31 3.15 1.17a10.97 10.97 0 0 1 5.73 0c2.18-1.48 3.14-1.17 3.14-1.17.63 1.57.24 2.73.12 3.02.74.8 1.18 1.82 1.18 3.07 0 4.38-2.68 5.35-5.23 5.63.41.36.78 1.06.78 2.14v3.08c0 .3.21.66.79.55A11.4 11.4 0 0 0 12 .8Z"/></svg></a>
+<button id="lang">EN</button>
+<button id="theme"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><g id="day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g><path id="night" d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg></button>
+</div>
+</header>
+<main>
+<section>
+  <small data-t="badge"></small>
+  <h1 data-t="intro"></h1><p data-t="lead"></p>
+  <div class="actions"><button id="start" class="primary" data-t="try"></button><button class="link" data-go="3" data-t="look"></button></div>
+</section>
+<section inert>
+  <small data-t="gravity"></small>
+  <h2 data-t="move"></h2><p data-t="moveHelp"></p>
+  <div class="actions"><button class="primary listen"></button><button class="link" data-go="2" data-t="rhythm"></button></div>
+</section>
+<section inert>
+  <small data-t="rhythm"></small>
+  <h2 data-t="beat"></h2><p data-t="beatHelp"></p>
+  <div id="sequence"></div>
+  <div id="settings"></div>
+  <div class="actions"><button class="primary listen"></button><button id="shuffle" data-t="shuffle"></button></div>
+</section>
+<section inert>
+  <small data-t="interface"></small>
+  <h2 id="viewTitle"></h2><p id="caption"></p>
+  <div id="tabs"></div>
+  <button class="link" data-go="4" data-t="get"></button>
+</section>
+<section inert>
+  <a class="release link" target="_blank" rel="noopener" href="https://github.com/RSK21X/starlight/releases/tag/v1.0.0" data-t="release"></a>
+  <h2 data-t="get"></h2>
+  <p data-t="formats"></p>
+  <div class="downloads">
+    <a href="https://github.com/RSK21X/starlight/releases/download/v1.0.0/starlight-v1.0.0-macos-arm64.zip">macOS <span>Apple Silicon · 14+</span></a>
+    <a href="https://github.com/RSK21X/starlight/releases/download/v1.0.0/starlight-v1.0.0-windows-x64.zip">Windows <span>64-bit</span></a>
+  </div>
+</section>
+</main>
+<button id="preview" inert data-label="zoom"><img alt=""><span><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 10Q5 5 10 5M14 5Q19 5 19 10M19 14Q19 19 14 19M10 19Q5 19 5 14"/></svg></span></button>
+<dialog><button id="close" data-label="close">×</button><img alt=""></dialog>
+<footer>
+<button id="prev" data-label="prev"><svg viewBox="0 0 56 28" width="50" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<path class="shaft" d="M4 18C17 18 28 7 51 13" stroke-width="1.7"/>
+<path d="M40 4Q45 10 52 13Q45 14 39 21" stroke-width="1.8"/></svg></button>
+<nav></nav>
+<button id="next" data-label="next"><svg viewBox="0 0 56 28" width="50" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<path class="shaft" d="M4 18C17 18 28 7 51 13" stroke-width="1.7"/>
+<path d="M40 4Q45 10 52 13Q45 14 39 21" stroke-width="1.8"/></svg></button>
+</footer>
+<script src="i18n.js?v=1798459294304"></script>
+<script src="assets/vendor/three.min.js?v=flight1"></script>
+<script src="sculpture.js?v=1798459294304"></script>
+<script src="app.js?v=continuous1"></script>
+</body></html>

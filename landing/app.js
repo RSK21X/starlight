@@ -1,137 +1,14 @@
-/* ==========================================================================
-   starlight — Central-Axis WebGL2 Metaball/Ripple Engine + Verlet LFOs + Audio
-   ========================================================================== */
-
-(function () {
-  "use strict";
-
-  const dict = window.STARLIGHT_I18N || {};
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // --------------------------------------------------------------------------
-  // 1. Language & Theme State
-  // --------------------------------------------------------------------------
-  function detectInitialLang() {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get("lang");
-    if (q === "zh" || q === "en") return q;
-    try {
-      const saved = localStorage.getItem("starlight_lang");
-      if (saved === "zh" || saved === "en") return saved;
-    } catch (_) {}
-    const navLang = (navigator.language || "en").toLowerCase();
-    return navLang.startsWith("zh") ? "zh" : "en";
-  }
-
-  let currentLang = detectInitialLang();
-  let currentTheme = "light";
-  try {
-    const savedTheme = localStorage.getItem("starlight_theme");
-    if (savedTheme === "dark" || savedTheme === "light") currentTheme = savedTheme;
-  } catch (_) {}
-
-  function t(key) {
-    const table = dict[currentLang] || dict.en || {};
-    return table[key] !== undefined ? table[key] : key;
-  }
-
-  const themeBtn = document.getElementById("themeToggle");
-  function updateThemeLabel() {
-    if (!themeBtn) return;
-    const label = currentTheme === "light" ? t("themeDark") : t("themeLight");
-    themeBtn.setAttribute("aria-label", label);
-    themeBtn.setAttribute("title", label);
-    themeBtn.setAttribute("aria-pressed", String(currentTheme === "dark"));
-  }
-
-  function applyTheme(theme) {
-    currentTheme = theme;
-    document.documentElement.setAttribute("data-theme", theme);
-    updateThemeLabel();
-    try {
-      localStorage.setItem("starlight_theme", theme);
-    } catch (_) {}
-  }
-
-  // UI Showcase Gallery state
-  const uiMap = {
-    canvas: { src: "assets/images/ui-canvas.png", capKey: "capCanvas" },
-    source: { src: "assets/images/ui-source-inspector.png", capKey: "capSource" },
-    relay: { src: "assets/images/ui-relay-inspector.png", capKey: "capRelay" },
-    lfo: { src: "assets/images/ui-lfo-inspector.png", capKey: "capLfo" },
-    timeline: { src: "assets/images/ui-precision-mode.png", capKey: "capTimeline" },
-    mix: { src: "assets/images/ui-zh-custom-mix.png", capKey: "capMix" }
-  };
-  let activeUiKey = "canvas";
-  const uiImg = document.getElementById("uiShowcaseImg");
-  const uiCap = document.getElementById("uiShowcaseCaption");
-
-  function setUiShowcase(key, animateSwap) {
-    const item = uiMap[key] || uiMap.canvas;
-    const changed = key !== activeUiKey;
-    activeUiKey = key;
-    if (uiCap) uiCap.textContent = t(item.capKey);
-    if (!uiImg) return;
-    if (animateSwap && changed && !prefersReducedMotion) {
-      uiImg.classList.add("is-swapping");
-      setTimeout(() => {
-        uiImg.src = item.src;
-        requestAnimationFrame(() => uiImg.classList.remove("is-swapping"));
-      }, 150);
-    } else {
-      uiImg.src = item.src;
-    }
-  }
-
-  document.querySelectorAll(".ui-tabs .flat-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const tabsSeg = btn.closest(".flat-seg");
-      document.querySelectorAll(".ui-tabs .flat-btn").forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-selected", String(active));
-      });
-      setUiShowcase(btn.dataset.ui || "canvas", true);
-      if (tabsSeg) syncGlider(tabsSeg, true);
-    });
-  });
-
-  function applyLanguage(lang, animateLangGlider) {
-    currentLang = lang;
-    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-    document.title = t("pageTitle");
-
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      if (el.id === "themeToggle" || el.id === "uiShowcaseCaption") return;
-      el.textContent = t(el.getAttribute("data-i18n"));
-    });
-
-    updateThemeLabel();
-    setUiShowcase(activeUiKey);
-
-    document.querySelectorAll("[data-lang-opt]").forEach((el) => {
-      const active = el.getAttribute("data-lang-opt") === lang;
-      el.classList.toggle("is-active", active);
-      el.setAttribute("aria-pressed", String(active));
-    });
-
-    try {
-      localStorage.setItem("starlight_lang", lang);
-    } catch (_) {}
-
-    if (organism) {
-      organism.refreshLabels();
-    }
-    requestAnimationFrame(() => {
-      const langSeg = document.getElementById("langSeg");
-      segGroups.forEach((seg) => syncGlider(seg, Boolean(animateLangGlider && seg === langSeg)));
-      syncNavSeed();
-    });
-  }
-
-  // --------------------------------------------------------------------------
-  // 1a. Living OKLab Ceramic Grain WebGL2 Background (04 · Plugin UI Palette)
-  // --------------------------------------------------------------------------
+(() => {
+  const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+  const themeBtn = $('#theme'), prefersReducedMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const params = new URLSearchParams(location.search);
+  let lang = params.get('lang') || localStorage.getItem('starlight_lang') || navigator.language;
+  lang = lang.startsWith('zh') ? 'zh' : 'en';
+  let currentTheme = localStorage.getItem('starlight_universe_theme') || 'dark';
+  const state = { scene:0, transition:'xfade', playing:false, rate:1, routing:0,
+    positions:[[-.53,.30],[.43,.46],[-.34,-.54],[.55,-.30]], locks:[false,false,false,false],
+    colors:['#f7bc80','#8fe3bc','#b7a8ff','#ffa7ac'], power:[0,0,0,0] };
+  const words = () => window.STARLIGHT_I18N[lang];
   (function initCeramicGrainBg() {
     const canvas = document.getElementById("ceramicGrainBg");
     if (!canvas) return;
@@ -347,19 +224,12 @@
     let startTime = performance.now();
     let paused = false;
 
-    function updateScroll() {
-      const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      scrollNorm = Math.max(0, Math.min(1, window.scrollY / maxS));
-    }
-    window.addEventListener("scroll", updateScroll, { passive: true });
-    updateScroll();
-
     document.addEventListener("visibilitychange", () => {
       paused = document.hidden;
     });
 
     function render(now) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
       const w = Math.max(1, Math.round(window.innerWidth * dpr));
       const h = Math.max(1, Math.round(window.innerHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -367,8 +237,9 @@
         canvas.height = h;
       }
 
+      scrollNorm += ((state.distance ?? state.scene) / 4 - scrollNorm) * .08;
       const targetDark = currentTheme === "dark" ? 1 : 0;
-      darkMix += (targetDark - darkMix) * 0.14;
+      darkMix += (targetDark - darkMix) * (prefersReducedMotion ? 1 : 0.14);
       if (Math.abs(targetDark - darkMix) < 0.002) darkMix = targetDark;
 
       gl.viewport(0, 0, w, h);
@@ -383,8 +254,9 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
+    let lastPaint=0;
     function loop(now) {
-      if (!paused) render(now);
+      if (!paused && now - lastPaint > 45) {lastPaint=now; render(now)}
       if (!prefersReducedMotion) requestAnimationFrame(loop);
     }
 
@@ -399,1338 +271,412 @@
 
   // --------------------------------------------------------------------------
   // --------------------------------------------------------------------------
-  // 1b. Gravity Controls: Liquid Droplet Gliders, Nav Seed, & ±3px Magnetism
-  // --------------------------------------------------------------------------
-  const segGroups = Array.from(document.querySelectorAll(".flat-seg"));
-  const gliders = new Map();
-  const gliderRects = new Map();
-  const gliderTimers = new Map();
-
-  segGroups.forEach((seg) => {
-    const glider = document.createElement("span");
-    glider.className = "seg-glider";
-    glider.setAttribute("aria-hidden", "true");
-    seg.prepend(glider);
-    seg.classList.add("has-glider");
-    gliders.set(seg, glider);
+  // The four source lanes each occupy four two-second slots in the sample bank.
+  let audioCtx,bank,loading,bus,spaceSend,playbackId=0,nextTime=0;
+  const voices=new Set();
+  const audioPath='assets/audio/orbit.mp3?v=2';
+  const loadBytes=()=>fetch(audioPath).then(r=>{
+    if(!r.ok)throw new Error('Missing sample bank');
+    return r.arrayBuffer();
   });
+  let bytes=loadBytes().catch(()=>null);
+  // Shared stereo room. Keep transients dry for 36 ms and let high frequencies
+  // decay first. A fixed seed keeps the same space across visits.
+  function createSpace(ac,output){
+    const rate=ac.sampleRate;
+    const impulse=ac.createBuffer(2,Math.ceil(rate*2.85),rate);
+    let seed=3217;
+    for(let c=0;c<2;c++){
+      const channel=impulse.getChannelData(c);
+      let low=0;
+      for(let i=Math.round(.036*rate);i<channel.length;i++){
+        const t=i/rate-.036;
+        seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+        const noise=seed/2147483648-1;
+        low+=(noise-low)*(1-Math.exp(-2*Math.PI*3900/rate));
+        channel[i]=(low+(noise-low)*.36*Math.exp(-4*t))*
+          Math.min(1,t/.046)*Math.exp(-2.55*t);
+      }
+    }
+    const send=ac.createBiquadFilter();
+    send.type='highpass';send.frequency.value=190;send.Q.value=.65;
+    const room=ac.createConvolver();
+    room.buffer=impulse;
+    send.connect(room).connect(output);
+    return send;
+  }
+  function connectOutput(){
+    bus=audioCtx.createGain();
+    bus.gain.value=.69;
+    const guard=audioCtx.createDynamicsCompressor();
+    guard.threshold.value=-6;guard.knee.value=5;guard.ratio.value=5;
+    guard.attack.value=.003;guard.release.value=.19;
+    bus.connect(guard).connect(audioCtx.destination);
+    spaceSend=createSpace(audioCtx,bus);
+  }
+  async function readyAudio(){
+    if(!audioCtx){
+      audioCtx=new AudioContext();
+      connectOutput();
+    }
+    if(audioCtx.state!=='running')await audioCtx.resume();
+    if(!loading){
+      loading=bytes.then(data=>data||loadBytes()).then(data=>audioCtx.decodeAudioData(data))
+        .then(decoded=>{bank=decoded}).catch(error=>{
+          loading=null;bytes=Promise.resolve(null);throw error;
+        });
+    }
+    return loading;
+  }
+  function audioError(){
+    play(false);
+    $('#soundText').textContent=lang==='zh'?'加载失败，点击重试':'Retry audio';
+  }
+  function sample(lane,slice,start,seconds){
+    const source=audioCtx.createBufferSource(),env=audioCtx.createGain();
+    source.buffer=bank;
+    source.connect(env).connect(bus);
+    const soft=state.transition==='xfade';
+    const send=audioCtx.createGain();
+    send.gain.value=soft?[.26,.085,.34,.31][lane]:0;
+    env.connect(send).connect(spaceSend);
+    // Stop before a second hit in the recorded drum and bell loops.
+    const limit=[1.86,.32,[1.78,.86,.86,.83][slice%4],1.89][lane];
+    const duration=soft?Math.min(limit,seconds+[1.12,.15,1.36,1.28][lane]):Math.min(limit,seconds);
+    const attack=soft?[.033,.001,.003,.07][lane]:.003;
+    const hold=soft?Math.min(seconds*.84,duration*.55):duration-.006;
+    const peak=soft?[.91,1,.93,.86][lane]*Math.min(1,Math.sqrt(seconds*3.8)):1;
+    env.gain.setValueAtTime(0,start);
+    env.gain.linearRampToValueAtTime(peak,start+attack);
+    env.gain.setValueAtTime(peak,start+hold);
+    if(soft){
+      const decay=duration-hold;
+      env.gain.linearRampToValueAtTime(peak*.52,start+hold+decay*.33);
+      env.gain.exponentialRampToValueAtTime(peak*.018,start+duration-.018);
+    }
+    env.gain.linearRampToValueAtTime(0,start+duration);
+    source.start(start,2*(4*lane+slice%4),duration);
+    source.scheduledAt=start;
+    voices.add(source);
+    source.onended=()=>{voices.delete(source);env.disconnect();send.disconnect()};
+  }
+  function silence(){
+    if(!audioCtx)return;
+    const now=audioCtx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(0,now,.004);
+    for(const v of voices)v.stop(now+.024);
+  }
+  function openBus(){
+    bus.gain.cancelScheduledValues(audioCtx.currentTime);
+    bus.gain.setTargetAtTime(.69,audioCtx.currentTime,.004);
+  }
+  async function audition(i){
+    const token=playbackId;
+    try{
+      await readyAudio();
+      if(token!==playbackId||document.hidden)return;
+      // Allow a previous planet to ring out during single-note auditions.
+      if(voices.size>8)voices.values().next().value.stop(audioCtx.currentTime+.02);
+      openBus();
+      sample(i,0,audioCtx.currentTime+.008,.65);
+    }catch{audioError()}
+  }
 
-  function syncGlider(seg, liquidAnimate) {
-    const glider = gliders.get(seg);
-    const active = seg.querySelector(".flat-btn.is-active");
-    if (!glider || !active) return;
-
-    // Hide glider cleanly if flex wrapped to 2 rows on tiny screens
-    if (active.offsetTop > 6) {
-      glider.style.opacity = "0";
-      seg.classList.remove("has-glider");
+  const paths=['top','axis','chapter-relay','interface','formats'];
+  const views=['canvas','source-inspector','relay-inspector','lfo-inspector','precision-mode','zh-custom-mix'];
+  let view=0, step=0, timer, sequence=[], slices=[];
+  const planets=all('.planet'), panels=all('section');
+  const create=(el,tag='button')=>el.appendChild(document.createElement(tag));
+  const steps=Array.from({length:16},()=>create($('#sequence'),'i'));
+  const nav=paths.map((_,i)=>{
+    const b=create($('nav')); b.onclick=()=>go(i);return b;
+  });
+  const tabs=views.map((_,i)=>{
+    const b=create($('#tabs'));b.onclick=()=>showView(i);return b;
+  });
+  const choices=words().settings.map((list,row)=>{
+    const group=create($('#settings'),'div');
+    create(group,'span');
+    list.slice(1).forEach((_,i)=>{
+      create(group).onclick=()=>{
+        if(row===0)state.rate=i;
+        if(row===1){state.routing=i;compose()}
+        if(row===2)state.transition=i?'xfade':'cut';
+        labelChoices();
+      };
+    });
+    return group;
+  });
+  function labelChoices(){
+    choices.forEach((group,r)=>{
+      const labels=words().settings[r];
+      [...group.children].forEach((el,i)=>{
+        el.textContent=labels[i];
+        if(i)el.setAttribute('aria-pressed',i-1===[state.rate,state.routing,Number(state.transition==='xfade')][r]);
+      });
+    });
+  }
+  function showView(i){
+    view=i;
+    $('#viewTitle').textContent=words().views[i];
+    $('#caption').textContent=words().caps[i];
+    tabs.forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+    const img=$('#preview img');
+    img.src='assets/images/ui-'+views[i]+'.png';
+    img.alt=words().views[i];
+  }
+  function theme(){
+    document.documentElement.dataset.theme=currentTheme;
+    themeBtn.setAttribute('aria-label',words()[currentTheme==='dark'?'light':'dark']);
+  }
+  themeBtn.onclick=()=>{
+    currentTheme=currentTheme==='dark'?'light':'dark';
+    localStorage.setItem('starlight_universe_theme',currentTheme);theme();
+  };
+  function soundLabels(){
+    [$('#sound'),...all('.listen')].forEach(b=>{
+      b.classList.toggle('playing',state.playing);
+      b.setAttribute('aria-pressed',state.playing);
+      const label=state.playing?words().pause:(b.id?words().sound:words().play);
+      b.setAttribute('aria-label',label);
+      (b.id?$('#soundText'):b).textContent=label;
+    });
+  }
+  function language(){
+    document.documentElement.lang=lang==='zh'?'zh-CN':'en';
+    document.title=words().title;
+    all('[data-t]').forEach(el=>el.textContent=words()[el.dataset.t]);
+    const heading=$('h1');
+    const lines=words().intro.split('\n').map(text=>{
+      const span=document.createElement('span');
+      span.textContent=text;
+      return span;
+    });
+    heading.replaceChildren(lines[0],lang==='en'?' ':'',lines[1]);
+    state.refreshText?.();
+    all('[data-label]').forEach(el=>el.setAttribute('aria-label',words()[el.dataset.label]));
+    $('#lang').textContent=lang==='zh'?'EN':'中文';
+    nav.forEach((b,i)=>b.textContent=words().scenes[i]);
+    tabs.forEach((b,i)=>b.textContent=words().tabs[i]);
+    showView(view);theme();soundLabels();labelChoices();compose(!sequence.length);
+  }
+  $('#lang').onclick=()=>{
+    lang=lang==='zh'?'en':'zh';localStorage.setItem('starlight_lang',lang);language();
+  };
+  function compose(regenerate=true){
+    const weights=state.positions.map(p=>Math.exp(-4*Math.hypot(...p)));
+    const sum=weights.reduce((a,b)=>a+b);
+    const free=weights.map((_,i)=>i).filter(i=>!state.locks[i]);
+    planets.forEach((b,i)=>{
+      const text=words().names[i]+' · '+(state.locks[i]?words().locked:Math.round(weights[i]/sum*100)+'%');
+      b.setAttribute('aria-label',state.scene===0?words().try:text);
+      b.querySelector('span').textContent=state.scene===1?text:'';
+      b.querySelector('b').textContent=state.scene===1?(state.locks[i]?'✦':'∿'):'';
+    });
+    if(!regenerate)return;
+    const initial=sequence.length===0;
+    const opening=[1,0,2,3,1,2,0,3,1,3,2,0,1,0,2,3];
+    steps.forEach((bar,i)=>{
+      if(state.locks[sequence[i]] || !free.length)return;
+      let r=Math.random()*free.reduce((a,k)=>a+weights[k],0);
+      const lane=initial?opening[i]:state.routing===1?free[i%free.length]:state.routing===2?free[Math.floor(Math.random()*free.length)]:
+        free.find(k=>(r-=weights[k])<=0)??free[0];
+      sequence[i]=lane;slices[i]=initial?Math.floor(i/4):Math.floor(Math.random()*4);
+      bar.style.setProperty('--tone',state.colors[lane]);
+    });
+  }
+  // Schedule from the audio clock so camera rendering does not shift the beat.
+  function tick(token){
+    if(token!==playbackId||!state.playing)return;
+    const now=audioCtx.currentTime;
+    if(nextTime<now)nextTime=now+.008;
+    // Background tabs can have their timers batched. Queue enough beats to bridge a batch.
+    const horizon=document.hidden?1.6:.09;
+    while(nextTime<now+horizon){
+      const index=step,lane=sequence[index],duration=[2/3,1/3,1/6,2/9][state.rate];
+      sample(lane,slices[index],nextTime,duration);
+      setTimeout(()=>{
+        if(token!==playbackId)return;
+        state.power[lane]=1;
+        steps.forEach((b,i)=>b.classList.toggle('on',i===index));
+      },(nextTime-now)*1000);
+      step=(step+1)%16;
+      nextTime+=duration;
+    }
+    timer=setTimeout(()=>tick(token),24);
+  }
+  async function play(flag,ringOut=false){
+    if(flag===state.playing)return;
+    const token=++playbackId;
+    state.playing=flag;clearTimeout(timer);soundLabels();
+    if(!flag){
+      steps.forEach(b=>b.classList.remove('on'));
+      if(ringOut&&state.transition==='xfade'&&audioCtx){
+        for(const voice of voices){
+          if(voice.scheduledAt>audioCtx.currentTime)voice.stop();
+        }
+      }else silence();
       return;
     }
-
-    seg.classList.add("has-glider");
-    const newLeft = active.offsetLeft;
-    const newWidth = active.offsetWidth;
-    const prev = gliderRects.get(seg);
-
-    if (gliderTimers.has(seg)) {
-      clearTimeout(gliderTimers.get(seg));
-      gliderTimers.delete(seg);
-    }
-
-    glider.style.opacity = "1";
-
-    // Two-phase liquid droplet stretch-and-settle when switching options
-    if (
-      liquidAnimate &&
-      !prefersReducedMotion &&
-      prev &&
-      Math.abs(newLeft - prev.left) > 4
-    ) {
-      const movingRight = newLeft > prev.left;
-      const spanStart = Math.min(prev.left, newLeft);
-      const spanEnd = Math.max(prev.left + prev.width, newLeft + newWidth);
-      const bridgeLeft = movingRight ? spanStart + prev.width * 0.18 : spanStart;
-      const bridgeWidth = Math.min(
-        spanEnd - bridgeLeft,
-        newWidth + Math.abs(newLeft - prev.left) * 0.72
-      );
-
-      glider.classList.add("is-stretching");
-      glider.style.width = `${bridgeWidth}px`;
-      glider.style.transform = `translate3d(${bridgeLeft}px, 0, 0) scaleY(0.86)`;
-
-      const tid = setTimeout(() => {
-        glider.classList.remove("is-stretching");
-        glider.style.width = `${newWidth}px`;
-        glider.style.transform = `translate3d(${newLeft}px, 0, 0) scaleY(1)`;
-        gliderTimers.delete(seg);
-      }, 105);
-      gliderTimers.set(seg, tid);
-    } else {
-      glider.classList.remove("is-stretching");
-      glider.style.width = `${newWidth}px`;
-      glider.style.transform = `translate3d(${newLeft}px, 0, 0) scaleY(1)`;
-    }
-
-    gliderRects.set(seg, { left: newLeft, width: newWidth });
+    try{
+      await readyAudio();
+      if(token!==playbackId)return;
+      openBus();nextTime=audioCtx.currentTime+.02;tick(token);
+    }catch{if(token===playbackId)audioError()}
   }
-
-  function syncAllGliders() {
-    segGroups.forEach((seg) => syncGlider(seg, false));
+  function shuffle(){
+    compose();step=0;state.power.fill(.84);
+    if(!state.playing)play(true);
   }
-
-  // Central Navigation Seed Indicator (tracks scroll section + hover preview)
-  const siteNav = document.getElementById("siteNav");
-  const navSeed = document.getElementById("navSeed");
-  const navLinks = siteNav ? Array.from(siteNav.querySelectorAll("a[data-nav-target]")) : [];
-  let activeNavKey = "axis";
-  let hoveredNavLink = null;
-
-  function placeNavSeed(link) {
-    if (!navSeed || !link || !siteNav || siteNav.offsetParent === null) return;
-    const x = link.offsetLeft + link.offsetWidth * 0.5 - 2.5;
-    navSeed.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
-    navSeed.classList.add("is-ready");
-  }
-
-  function syncNavSeed() {
-    const activeLink = navLinks.find((l) => l.dataset.navTarget === activeNavKey) || navLinks[0];
-    navLinks.forEach((l) => l.classList.toggle("is-current", l === activeLink));
-    placeNavSeed(hoveredNavLink || activeLink);
-  }
-
-  navLinks.forEach((link) => {
-    link.addEventListener("pointerenter", () => {
-      hoveredNavLink = link;
-      placeNavSeed(link);
-    });
-    link.addEventListener("focus", () => {
-      hoveredNavLink = link;
-      placeNavSeed(link);
-    });
-    link.addEventListener("click", () => {
-      activeNavKey = link.dataset.navTarget || "axis";
-      syncNavSeed();
-    });
+  $('#shuffle').onclick=$('#sun').onclick=shuffle;
+  all('.listen,#sound').forEach(b=>b.onclick=()=>play(!state.playing,true));
+  document.addEventListener('visibilitychange',()=>{
+    if(!state.playing||!bank||audioCtx.state!=='running')return;
+    clearTimeout(timer);
+    tick(playbackId);
   });
+  // One continuous coordinate along the flight path. Wheel input never snaps.
+  let target=0, automatic=null, initialized=false;
+  const track=$('nav');
+  function go(index,save=true){
+    const i=(index+paths.length)%paths.length;
+    if(!initialized||prefersReducedMotion){
+      initialized=true;
+      state.distance=i;
+      automatic=null;
+    }else{
+      const span=Math.abs(i-state.distance);
+      automatic={start:performance.now(),from:state.distance,duration:Math.min(3500,900+span*730)};
+    }
+    target=i;
+    select(i,save);
+  }
+  function select(i,save){
+    const restoreFocus=document.activeElement.closest('section,#space,#preview');
+    state.scene=i;
+    document.body.dataset.scene=i;
+    panels.forEach((el,k)=>el.inert=k!==i);
+    nav.forEach((b,k)=>{if(i===k)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+    $('#preview').inert=i!==3;
+    $('#sun').hidden=i!==1&&i!==2;
+    planets.forEach((b,k)=>{b.inert=i>=3 || (i===0&&k!==0)});
+    compose(false);
+    if(restoreFocus)nav[i].focus({preventScroll:true});
+    if(save&&location.hash!=='#'+paths[i])history.pushState(null,'','#'+paths[i]);
+  }
+  window.addEventListener('wheel',e=>{
+    if(e.ctrlKey||e.metaKey||dialog.open||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+    e.preventDefault();
+    if(automatic){target=state.distance;automatic=null}
+    const pixels=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?innerHeight:1);
+    const step=Math.max(720,Math.min(1050,innerHeight));
+    target=Math.max(0,Math.min(paths.length-1,target+pixels/step));
+  },{passive:false});
 
-  siteNav?.addEventListener("pointerleave", () => {
-    hoveredNavLink = null;
-    syncNavSeed();
+  state.advance=(now,dt)=>{
+    if(automatic){
+      const t=Math.max(0,Math.min(1,(now-automatic.start)/automatic.duration));
+      state.distance=automatic.from+(target-automatic.from)*t;
+      if(t===1)automatic=null;
+    }else{
+      // Short, frame-rate independent damping, without momentum or a timer.
+      state.distance+=(target-state.distance)*(1-Math.exp(-dt*21));
+      if(Math.abs(target-state.distance)<.0002)state.distance=target;
+      const nearest=Math.round(state.distance);
+      if(nearest!==state.scene){
+        select(nearest,false);
+        history.replaceState(null,'','#'+paths[nearest]);
+      }
+    }
+    const pos=prefersReducedMotion?state.scene:state.distance;
+    const gap=Math.abs(pos-state.scene);
+    const traveling=gap>.18;
+    // Drive the interface's approach with the same distance as the planets.
+    const depth=Math.min(1,Math.max(0,(Math.abs(pos-3)-.035)/.32));
+    const preview=$('#preview');
+    preview.style.setProperty('--depth',depth);
+    preview.style.setProperty('--turn',pos<3?'-22deg':'22deg');
+    document.body.classList.toggle('flying',traveling);
+    track.style.setProperty('--cursor',(10+pos*20)+'%');
+    track.style.setProperty('--trail',Math.min(1,gap*7));
+    return pos;
+  };
+  const fromUrl=()=>go(Math.max(0,paths.indexOf(location.hash.slice(1))),false);
+  window.addEventListener('popstate',fromUrl);
+  all('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go));
+  $('#start').onclick=()=>{go(1);play(true)};
+  const stepTo=dir=>go(automatic?state.scene+dir:dir>0?Math.floor(state.distance+.025)+1:Math.ceil(state.distance-.025)-1);
+  $('#prev').onclick=()=>stepTo(-1);
+  $('#next').onclick=()=>stepTo(1);
+  const dialog=$('dialog');
+  $('#preview').onclick=()=>{
+    dialog.querySelector('img').src=$('#preview img').src;
+    dialog.querySelector('img').alt=words().views[view];
+    dialog.showModal();
+  };
+  dialog.onclick=()=>dialog.close();
+  document.addEventListener('keydown',e=>{
+    if(dialog.open||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){
+      const dir=e.key==='ArrowRight'?1:-1;
+      if(tabs.includes(e.target)){const k=(view+dir+6)%6;showView(k);tabs[k].focus()}
+      else stepTo(dir);
+    }
   });
-
-  // Track which major section is in view for the nav seed
-  if ("IntersectionObserver" in window && navLinks.length) {
-    const navTargets = [
-      { key: "axis", el: document.getElementById("axis") },
-      { key: "relay", el: document.getElementById("chapter-relay") },
-      { key: "interface", el: document.getElementById("interface") },
-      { key: "formats", el: document.getElementById("formats") }
-    ].filter((item) => item.el);
-
-    const navIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const found = navTargets.find((item) => item.el === entry.target);
-            if (found && found.key !== activeNavKey) {
-              activeNavKey = found.key;
-              syncNavSeed();
-            }
-          }
-        });
-      },
-      { rootMargin: "-28% 0px -48% 0px", threshold: 0.05 }
-    );
-    navTargets.forEach((item) => navIo.observe(item.el));
-  }
-
-  // Subtle ±3px Magnetic Attraction (fine pointer only, disabled on reduced motion)
-  if (!prefersReducedMotion && window.matchMedia("(pointer: fine)").matches) {
-    document.querySelectorAll(".gravity-magnet").forEach((el) => {
-      el.addEventListener("pointermove", (e) => {
-        const r = el.getBoundingClientRect();
-        const nx = (e.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5);
-        const ny = (e.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5);
-        const dx = Math.max(-3, Math.min(3, nx * 3));
-        const dy = Math.max(-3, Math.min(3, ny * 2.5));
-        el.style.setProperty("--mag-x", `${dx.toFixed(2)}px`);
-        el.style.setProperty("--mag-y", `${dy.toFixed(2)}px`);
-      });
-      el.addEventListener("pointerleave", () => {
-        el.style.setProperty("--mag-x", "0px");
-        el.style.setProperty("--mag-y", "0px");
-      });
-    });
-  }
-
-  window.addEventListener("resize", () =>
-    requestAnimationFrame(() => {
-      syncAllGliders();
-      syncNavSeed();
-    })
-  );
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() =>
-      requestAnimationFrame(() => {
-        syncAllGliders();
-        syncNavSeed();
-      })
-    );
-  }
-
-  // Scroll Progress Bar
-  const scrollProgressEl = document.getElementById("scrollProgress");
-  if (scrollProgressEl) {
-    let spTick = false;
-    function updateScrollProgress() {
-      spTick = false;
-      const doc = document.documentElement;
-      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-      const pct = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      scrollProgressEl.style.transform = `scaleX(${pct.toFixed(4)})`;
-    }
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (!spTick) {
-          spTick = true;
-          requestAnimationFrame(updateScrollProgress);
-        }
-      },
-      { passive: true }
-    );
-    updateScrollProgress();
-  }
-
-  // Scroll-triggered axis stems & section reveals
-  const motionEls = document.querySelectorAll(".stem-reveal, .motion-reveal");
-  if (!prefersReducedMotion && "IntersectionObserver" in window) {
-    const mIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-in");
-            mIo.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -24px 0px" }
-    );
-    motionEls.forEach((el) => mIo.observe(el));
-  } else {
-    motionEls.forEach((el) => el.classList.add("is-in"));
-  }
-
-  themeBtn?.addEventListener("click", () => applyTheme(currentTheme === "light" ? "dark" : "light"));
-
-  document.querySelectorAll("#langSeg [data-lang-opt]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const nextLang = btn.getAttribute("data-lang-opt");
-      if (nextLang && nextLang !== currentLang) {
-        applyLanguage(nextLang, true);
-      }
-    });
+  let swipe;
+  document.addEventListener('touchstart',e=>{
+    swipe=e.touches.length===1&&!dialog.open&&!e.target.closest('.planet,a')?e.touches[0]:null;
+  },{passive:true});
+  document.addEventListener('touchend',e=>{
+    if(!swipe)return;
+    const dx=e.changedTouches[0].clientX-swipe.clientX,dy=e.changedTouches[0].clientY-swipe.clientY;
+    if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)stepTo(-Math.sign(dx));
+    swipe=null;
   });
-
-  // Mobile menu
-  const menuBtn = document.getElementById("menuToggle");
-  const mobileNav = document.getElementById("mobileNav");
-  if (menuBtn && mobileNav) {
-    menuBtn.addEventListener("click", () => {
-      const open = !mobileNav.hidden;
-      mobileNav.hidden = open;
-      menuBtn.setAttribute("aria-expanded", String(!open));
-    });
-    mobileNav.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", () => {
-        mobileNav.hidden = true;
-        menuBtn.setAttribute("aria-expanded", "false");
-      });
-    });
+  function movePlanet(i,x,y){
+    state.positions[i]=[x,y];
+    if(state.routing!==0){state.routing=0;labelChoices()}
+    compose();
   }
-
-  // --------------------------------------------------------------------------
-  // 2. Scroll-Driven Central Axis Chapter Observer
-  // --------------------------------------------------------------------------
-  let activeChapter = 0;
-  const chapterIndicator = document.getElementById("chapterIndicator");
-  const storyCards = Array.from(document.querySelectorAll(".story-card"));
-
-  function updateChapterIndicator() {
-    if (!chapterIndicator) return;
-    const keys = ["ch1Name", "ch2Name", "ch3Name", "ch4Name"];
-    const nums = ["01", "02", "03", "04"];
-    chapterIndicator.textContent = `${nums[activeChapter]} · ${t(keys[activeChapter])}`;
-  }
-
-  if ("IntersectionObserver" in window && storyCards.length) {
-    const chIo = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            const idx = parseInt(entry.target.getAttribute("data-chapter") || "0", 10);
-            if (idx !== activeChapter) {
-              activeChapter = idx;
-              if (organism && organism.onChapterChange) organism.onChapterChange(idx);
-            }
-            storyCards.forEach((c) => {
-              c.classList.toggle("is-active", parseInt(c.getAttribute("data-chapter") || "0", 10) === idx);
-            });
-            updateChapterIndicator();
-          }
-        });
-      },
-      { rootMargin: "-32% 0px -38% 0px", threshold: 0.1 }
-    );
-    storyCards.forEach((c) => chIo.observe(c));
-  }
-
-  // --------------------------------------------------------------------------
-  // 3. WebGL2 Metaball + Refraction Ripple Shader + Verlet LFOs + Web Audio
-  // --------------------------------------------------------------------------
-  function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function () {
-      a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let r = Math.imul(a ^ (a >>> 15), 1 | a);
-      r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
-      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  planets.forEach((b,i)=>{
+    b.innerHTML='<b></b><span></span>';
+    b.style.setProperty('--color',state.colors[i]);
+    let drag, moved=false;
+    b.onpointerdown=e=>{
+      moved=false;
+      if(state.scene!==1||state.locks[i])return;
+      drag=[e.clientX,e.clientY,...state.positions[i],...state.plane(e.clientX,e.clientY)];
+      b.setPointerCapture(e.pointerId);
     };
-  }
-
-  // Helper: 10-node Verlet chain for organic flexible LFO threads
-  function createVerletChain(nodesCount, x0, y0, x1, y1) {
-    const pts = [];
-    for (let i = 0; i < nodesCount; i++) {
-      const f = i / (nodesCount - 1);
-      const x = x0 + (x1 - x0) * f;
-      const y = y0 + (y1 - y0) * f;
-      pts.push({ x, y, ox: x, oy: y });
-    }
-    return pts;
-  }
-
-  function stepVerletChain(pts, x0, y0, x1, y1, swayY) {
-    const n = pts.length;
-    const totalDist = Math.hypot(x1 - x0, y1 - y0);
-    const segLen = (totalDist * 1.04) / (n - 1);
-
-    for (let i = 1; i < n - 1; i++) {
-      const p = pts[i];
-      const vx = (p.x - p.ox) * 0.88;
-      const vy = (p.y - p.oy) * 0.88;
-      p.ox = p.x;
-      p.oy = p.y;
-      p.x += vx;
-      p.y += vy + 0.14 + swayY * Math.sin((i / n) * Math.PI);
-    }
-
-    for (let iter = 0; iter < 4; iter++) {
-      pts[0].x = x0;
-      pts[0].y = y0;
-      pts[n - 1].x = x1;
-      pts[n - 1].y = y1;
-
-      for (let i = 0; i < n - 1; i++) {
-        const a = pts[i];
-        const b = pts[i + 1];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const d = Math.hypot(dx, dy) || 0.001;
-        const diff = (d - segLen) / d;
-        if (i === 0) {
-          b.x -= dx * diff;
-          b.y -= dy * diff;
-        } else if (i === n - 2) {
-          a.x += dx * diff;
-          a.y += dy * diff;
-        } else {
-          a.x += dx * diff * 0.5;
-          a.y += dy * diff * 0.5;
-          b.x -= dx * diff * 0.5;
-          b.y -= dy * diff * 0.5;
-        }
-      }
-    }
-  }
-
-  // WebGL2 Metaball & Ripple Field Renderer
-  function createWebGLField(canvas) {
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, premultipliedAlpha: false });
-    if (!gl) return null;
-
-    const vsSource = `#version 300 es
-      in vec2 a_pos;
-      out vec2 v_uv;
-      void main() {
-        v_uv = a_pos * 0.5 + 0.5;
-        gl_Position = vec4(a_pos, 0.0, 1.0);
-      }
-    `;
-
-    const fsSource = `#version 300 es
-      precision highp float;
-      in vec2 v_uv;
-      out vec4 outColor;
-
-      uniform vec2 u_res;
-      uniform float u_time;
-      uniform float u_dark;
-      uniform float u_chapter;
-      uniform vec4 u_orbs[4];     // xy = normalized pos (y top-down), z = radius, w = pulse
-      uniform vec3 u_colors[4];
-      uniform vec4 u_ripple;      // xy = center, z = radius, w = alpha
-      uniform float u_nucleusR;
-      uniform float u_collide;
-
-      // Polynomial smooth minimum for organic metaball surface tension
-      float smin(float a, float b, float k) {
-        float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-        return mix(b, a, h) - k * h * (1.0 - h);
-      }
-
-      void main() {
-        vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);
-        float aspect = u_res.x / max(u_res.y, 1.0);
-        vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
-
-        // Expanding water/acoustic refraction ripple distortion
-        vec2 rp = (u_ripple.xy - 0.5) * vec2(aspect, 1.0);
-        float rd = length(p - rp);
-        float wave = sin((rd - u_ripple.z) * 42.0) * exp(-abs(rd - u_ripple.z) * 14.0) * u_ripple.w;
-        vec2 pDist = p + normalize(p - rp + 1e-4) * wave * 0.012;
-
-        // Central COLLIDE nucleus SDF
-        float dCenter = length(pDist) - u_nucleusR;
-
-        // Smooth-union metaball field across center + 4 spores
-        float field = dCenter;
-        vec3 blendCol = mix(vec3(0.24, 0.38, 0.31), vec3(0.49, 0.65, 0.55), u_dark);
-        float weightSum = 0.001;
-        vec3 colAccum = vec3(0.0);
-
-        // Smoothness k increases slightly when in Gravity chapter
-        float smoothK = mix(0.11, 0.145, step(u_chapter, 0.5));
-
-        for (int i = 0; i < 4; i++) {
-          vec2 op = (u_orbs[i].xy - 0.5) * vec2(aspect, 1.0);
-          float r = u_orbs[i].z;
-          float ang = atan(pDist.y - op.y, pDist.x - op.x);
-          float breath = 0.0045 * sin(ang * 3.0 + u_time * 1.5 + float(i) * 1.7);
-          float dOrb = length(pDist - op) - (r + breath);
-          field = smin(field, dOrb, smoothK);
-
-          float w = exp(-max(dOrb, 0.0) * 10.5) * (1.0 + u_orbs[i].w * 0.7);
-          colAccum += u_colors[i] * w;
-          weightSum += w;
-        }
-
-        vec3 sporeTint = colAccum / weightSum;
-
-        // Ground color: warm stone-paper (light) or warm charcoal (dark)
-        vec3 bgLight = vec3(0.957, 0.957, 0.941);
-        vec3 bgDark  = vec3(0.086, 0.086, 0.078);
-        vec3 bg = mix(bgLight, bgDark, u_dark);
-
-        // Organic topographic contour isolines derived from scalar metaball field
-        float contourFreq = 26.0;
-        float iso = abs(fract(field * contourFreq) - 0.5);
-        float lineWidth = 0.035;
-        float contour = 1.0 - smoothstep(0.0, lineWidth, iso);
-        float contourMask = smoothstep(0.42, 0.02, field) * step(0.0, field);
-        vec3 contourCol = mix(vec3(0.12, 0.15, 0.13), vec3(0.88, 0.87, 0.84), u_dark);
-        float contourAlpha = mix(0.09, 0.14, step(u_chapter, 0.5));
-
-        vec3 col = mix(bg, contourCol, contour * contourMask * contourAlpha);
-
-        // Soft optical aura around metaball membrane
-        float aura = exp(-max(field, 0.0) * 14.0);
-        col = mix(col, sporeTint, aura * mix(0.18, 0.24, u_dark));
-
-        // Translucent metaball interior fill
-        float inside = 1.0 - smoothstep(-0.004, 0.004, field);
-        float fillAlpha = mix(0.22, 0.26, u_dark);
-        col = mix(col, sporeTint, inside * fillAlpha);
-
-        // Crisp organic membrane edge
-        float edge = 1.0 - smoothstep(0.0, 0.0055, abs(field));
-        col = mix(col, sporeTint, edge * 0.82);
-
-        // Ripple highlight ring
-        float ring = exp(-abs(rd - u_ripple.z) * 55.0) * u_ripple.w;
-        col = mix(col, blendCol, ring * 0.45);
-
-        // Collide subtle bloom at center
-        float cGlow = exp(-length(p) * 8.0) * u_collide;
-        col = mix(col, blendCol, cGlow * 0.25);
-
-        outColor = vec4(col, 1.0);
-      }
-    `;
-
-    function compile(type, src) {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        gl.deleteShader(s);
-        return null;
-      }
-      return s;
-    }
-
-    const vs = compile(gl.VERTEX_SHADER, vsSource);
-    const fs = compile(gl.FRAGMENT_SHADER, fsSource);
-    if (!vs || !fs) return null;
-
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-
-    const aPos = gl.getAttribLocation(prog, "a_pos");
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-    const locs = {
-      res: gl.getUniformLocation(prog, "u_res"),
-      time: gl.getUniformLocation(prog, "u_time"),
-      dark: gl.getUniformLocation(prog, "u_dark"),
-      chapter: gl.getUniformLocation(prog, "u_chapter"),
-      orbs: gl.getUniformLocation(prog, "u_orbs"),
-      colors: gl.getUniformLocation(prog, "u_colors"),
-      ripple: gl.getUniformLocation(prog, "u_ripple"),
-      nucleusR: gl.getUniformLocation(prog, "u_nucleusR"),
-      collide: gl.getUniformLocation(prog, "u_collide")
+    b.onpointermove=e=>{
+      if(!drag)return;
+      const [u,v]=state.plane(e.clientX,e.clientY);
+      const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+      if(Math.hypot(dx,dy)<4)return;
+      moved=true;
+      let x=drag[2]+u-drag[4],y=drag[3]+v-drag[5];
+      const len=Math.hypot(x,y)||.01;
+      const radius=Math.min(.82,Math.max(.29,len));
+      x*=radius/len;y*=radius/len;
+      if(Math.abs(y)>.72||state.positions.some(([a,c],j)=>i!==j&&Math.hypot(x-a,y-c)<.38))return;
+      movePlanet(i,x,y);
     };
-
-    return {
-      render(w, h, time, isDark, chapter, orbData, colorFloats, rippleData, nucleusR, collide) {
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-        gl.viewport(0, 0, w, h);
-        gl.useProgram(prog);
-        gl.uniform2f(locs.res, w, h);
-        gl.uniform1f(locs.time, time);
-        gl.uniform1f(locs.dark, isDark ? 1.0 : 0.0);
-        gl.uniform1f(locs.chapter, chapter);
-        gl.uniform4fv(locs.orbs, orbData);
-        gl.uniform3fv(locs.colors, colorFloats);
-        gl.uniform4fv(locs.ripple, rippleData);
-        gl.uniform1f(locs.nucleusR, nucleusR);
-        gl.uniform1f(locs.collide, collide);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      }
+    b.onlostpointercapture=()=>drag=null;
+    b.onkeydown=e=>{
+      if(state.scene!==1||state.locks[i]||!e.key.startsWith('Arrow'))return;
+      e.stopPropagation();e.preventDefault();
+      const [x,y]=state.positions[i],r=Math.hypot(x,y);
+      const delta=['ArrowUp','ArrowRight'].includes(e.key)?-.06:.06;
+      const k=Math.max(.29,Math.min(.82,r+delta))/r;
+      if(Math.abs(y*k)<=.72){movePlanet(i,x*k,y*k)}
     };
-  }
-
-  function hexToRgb01(hex) {
-    const clean = hex.replace("#", "").trim();
-    if (clean.length !== 6) return [0.3, 0.5, 0.4];
-    return [
-      parseInt(clean.slice(0, 2), 16) / 255,
-      parseInt(clean.slice(2, 4), 16) / 255,
-      parseInt(clean.slice(4, 6), 16) / 255
-    ];
-  }
-
-  // Main Central-Axis Organism Controller
-  const organism = (() => {
-    const glCanvas = document.getElementById("webglCanvas");
-    const ovCanvas = document.getElementById("overlayCanvas");
-    const viewport = document.getElementById("organismViewport");
-    if (!glCanvas || !ovCanvas || !viewport) return null;
-
-    const glField = createWebGLField(glCanvas);
-    const ctx = ovCanvas.getContext("2d");
-
-    const playBtn = document.getElementById("pgPlayBtn");
-    const heroListenBtn = document.getElementById("heroListenBtn");
-    const playLabel = document.getElementById("pgPlayLabel");
-    const collideBtn = document.getElementById("pgCollideBtn");
-    const collideRipple = collideBtn?.querySelector(".collide-ripple");
-    let collideAngle = 0;
-    const rateGroup = document.getElementById("pgRateGroup");
-    const routingGroup = document.getElementById("pgRoutingGroup");
-    const transitionGroup = document.getElementById("pgTransitionGroup");
-    const stepGrid = document.getElementById("pgStepGrid");
-    const weightsEl = document.getElementById("pgWeights");
-    const readoutEl = document.getElementById("pgReadout");
-
-    const orbs = [
-      { id: 0, nx: 0.30, ny: 0.31, scale: 1, scaleVel: 0, frozen: false, pulse: 0, wave: [0.35, 0.72, 0.92, 0.85, 0.68, 0.82, 0.94, 0.62, 0.40] },
-      { id: 1, nx: 0.72, ny: 0.34, scale: 1, scaleVel: 0, frozen: false, pulse: 0, wave: [0.95, 0.25, 0.58, 0.22, 0.88, 0.30, 0.48, 0.18, 0.76] },
-      { id: 2, nx: 0.35, ny: 0.72, scale: 1, scaleVel: 0, frozen: false, pulse: 0, wave: [0.86, 0.70, 0.54, 0.42, 0.80, 0.60, 0.44, 0.30, 0.22] },
-      { id: 3, nx: 0.68, ny: 0.71, scale: 1, scaleVel: 0, frozen: false, pulse: 0, wave: [0.38, 0.54, 0.72, 0.84, 0.76, 0.68, 0.78, 0.60, 0.44] }
-    ];
-
-    const lfoChain1 = createVerletChain(10, 44, 150, 200, 140);
-    const lfoChain2 = createVerletChain(10, 44, 290, 340, 220);
-    const stemPulses = [];
-
-    const state = {
-      playing: false,
-      hasInteracted: false,
-      seed: 204821,
-      rate: "1/8",
-      routing: "gravity",
-      transition: "xfade",
-      step: 0,
-      sequence: new Array(16).fill(0),
-      slicePick: new Array(16).fill(0),
-      draggingOrb: null,
-      hoverOrb: null,
-      hoverCenter: false,
-      nucleusScale: 1,
-      nucleusVel: 0,
-      collideFlash: 0,
-      ripple: { nx: 0.5, ny: 0.5, r: 0.0, alpha: 0.0 },
-      time: 0,
-      timerId: null
+    b.onclick=()=>{
+      if(state.scene===0){$('#start').click();return}
+      if(moved)return;
+      state.power[i]=1;audition(i);
     };
-
-    // Botanica Web Audio Synthesizer
-    let audioCtx = null;
-    let activeGainNode = null;
-    let activeStopNodes = [];
-
-    function ensureAudio() {
-      if (!audioCtx) {
-        const AudioCtor = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtor) return null;
-        audioCtx = new AudioCtor();
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      return audioCtx;
-    }
-
-    function triggerSliceAudio(laneIndex, sliceIndex, stepDurationSec) {
-      const ac = ensureAudio();
-      if (!ac) return;
-      const now = ac.currentTime;
-      const fadeSec = state.transition === "xfade" ? 0.008 : 0.0015;
-
-      if (activeGainNode) {
-        try {
-          activeGainNode.gain.cancelScheduledValues(now);
-          activeGainNode.gain.setValueAtTime(Math.max(activeGainNode.gain.value, 0.0001), now);
-          activeGainNode.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-        } catch (_) {}
-      }
-      activeStopNodes.forEach((n) => {
-        try { n.stop(now + fadeSec + 0.006); } catch (_) {}
-      });
-
-      const voiceGain = ac.createGain();
-      const gateSec = Math.max(0.06, stepDurationSec * 0.88);
-      voiceGain.gain.setValueAtTime(0.0001, now);
-      voiceGain.gain.linearRampToValueAtTime(0.16, now + fadeSec);
-      voiceGain.gain.setValueAtTime(0.16, now + Math.max(fadeSec + 0.015, gateSec - 0.04));
-      voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + gateSec);
-      voiceGain.connect(ac.destination);
-
-      const newNodes = [];
-
-      if (laneIndex === 0) {
-        const roots = [293.66, 329.63, 369.99, 440.0];
-        const f = roots[sliceIndex % roots.length];
-        const osc1 = ac.createOscillator();
-        const osc2 = ac.createOscillator();
-        const filt = ac.createBiquadFilter();
-        osc1.type = "triangle";
-        osc2.type = "sine";
-        osc1.frequency.setValueAtTime(f, now);
-        osc2.frequency.setValueAtTime(f * 1.498, now);
-        filt.type = "lowpass";
-        filt.frequency.setValueAtTime(980 + (sliceIndex % 4) * 220, now);
-        osc1.connect(filt);
-        osc2.connect(filt);
-        filt.connect(voiceGain);
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + gateSec + 0.02);
-        osc2.stop(now + gateSec + 0.02);
-        newNodes.push(osc1, osc2);
-      } else if (laneIndex === 1) {
-        if (sliceIndex % 3 === 0) {
-          const osc = ac.createOscillator();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(165, now);
-          osc.frequency.exponentialRampToValueAtTime(52, now + 0.085);
-          osc.connect(voiceGain);
-          osc.start(now);
-          osc.stop(now + Math.min(gateSec, 0.14));
-          newNodes.push(osc);
-        } else {
-          const bufLen = Math.floor(ac.sampleRate * 0.1);
-          const buf = ac.createBuffer(1, bufLen, ac.sampleRate);
-          const ch = buf.getChannelData(0);
-          for (let i = 0; i < bufLen; i++) {
-            ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.25));
-          }
-          const src = ac.createBufferSource();
-          src.buffer = buf;
-          const bp = ac.createBiquadFilter();
-          bp.type = "bandpass";
-          bp.frequency.setValueAtTime(sliceIndex % 2 === 0 ? 2900 : 1450, now);
-          bp.Q.setValueAtTime(1.8, now);
-          src.connect(bp);
-          bp.connect(voiceGain);
-          src.start(now);
-          src.stop(now + Math.min(gateSec, 0.11));
-          newNodes.push(src);
-        }
-      } else if (laneIndex === 2) {
-        const scale = [587.33, 659.25, 739.99, 880.0, 1108.73];
-        const f = scale[sliceIndex % scale.length];
-        const osc = ac.createOscillator();
-        const over = ac.createOscillator();
-        const overGain = ac.createGain();
-        osc.type = "sine";
-        over.type = "triangle";
-        osc.frequency.setValueAtTime(f, now);
-        over.frequency.setValueAtTime(f * 2, now);
-        overGain.gain.setValueAtTime(0.28, now);
-        overGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-        osc.connect(voiceGain);
-        over.connect(overGain);
-        overGain.connect(voiceGain);
-        osc.start(now);
-        over.start(now);
-        osc.stop(now + gateSec + 0.02);
-        over.stop(now + gateSec + 0.02);
-        newNodes.push(osc, over);
-      } else {
-        const bells = [440.0, 554.37, 659.25, 739.99];
-        const f = bells[sliceIndex % bells.length];
-        const osc = ac.createOscillator();
-        const filt = ac.createBiquadFilter();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(f, now);
-        osc.frequency.linearRampToValueAtTime(f * 1.008, now + gateSec);
-        filt.type = "bandpass";
-        filt.frequency.setValueAtTime(1600, now);
-        osc.connect(filt);
-        filt.connect(voiceGain);
-        osc.start(now);
-        osc.stop(now + gateSec + 0.02);
-        newNodes.push(osc);
-      }
-
-      activeGainNode = voiceGain;
-      activeStopNodes = newNodes;
-    }
-
-    function getThemeColors() {
-      const style = getComputedStyle(document.documentElement);
-      return {
-        bg: style.getPropertyValue("--bg").trim(),
-        surface: style.getPropertyValue("--surface").trim(),
-        line: style.getPropertyValue("--line").trim(),
-        ink: style.getPropertyValue("--ink").trim(),
-        inkSecondary: style.getPropertyValue("--ink-secondary").trim(),
-        inkMuted: style.getPropertyValue("--ink-muted").trim(),
-        accent: style.getPropertyValue("--accent").trim(),
-        lfo1: style.getPropertyValue("--lfo-1").trim(),
-        lfo2: style.getPropertyValue("--lfo-2").trim(),
-        sources: [
-          style.getPropertyValue("--src-0").trim(),
-          style.getPropertyValue("--src-1").trim(),
-          style.getPropertyValue("--src-2").trim(),
-          style.getPropertyValue("--src-3").trim()
-        ]
-      };
-    }
-
-    function computeGravityWeights() {
-      const raw = orbs.map((orb) => {
-        const dist = Math.hypot(orb.nx - 0.5, orb.ny - 0.5);
-        return Math.max(0.05, Math.min(1.0, 1.0 - dist * 1.95));
-      });
-      const sum = raw.reduce((a, b) => a + b, 0) || 1;
-      return raw.map((w) => w / sum);
-    }
-
-    function regenerateSequence() {
-      const rng = mulberry32(state.seed);
-      const weights = computeGravityWeights();
-      let prevLane = -1;
-
-      for (let i = 0; i < 16; i++) {
-        const existing = state.sequence[i];
-        if (orbs[existing] && orbs[existing].frozen) {
-          prevLane = existing;
-          continue;
-        }
-
-        let picked = 0;
-        if (state.routing === "round-robin") {
-          picked = i % orbs.length;
-        } else if (state.routing === "random") {
-          picked = Math.floor(rng() * orbs.length);
-          if (picked === prevLane) picked = (picked + 1 + Math.floor(rng() * (orbs.length - 1))) % orbs.length;
-        } else {
-          let attempt = 0;
-          do {
-            const r = rng();
-            let acc = 0;
-            picked = orbs.length - 1;
-            for (let k = 0; k < weights.length; k++) {
-              acc += weights[k];
-              if (r <= acc) { picked = k; break; }
-            }
-            attempt++;
-          } while (picked === prevLane && attempt < 2);
-        }
-
-        state.sequence[i] = picked;
-        state.slicePick[i] = Math.floor(rng() * 8);
-        prevLane = picked;
-      }
-
-      renderSequenceStrip();
-      renderWeights();
-      updateReadout();
-    }
-
-    function renderWeights() {
-      if (!weightsEl) return;
-      const weights = computeGravityWeights();
-      const colors = getThemeColors();
-      const names = t("orbNames");
-      weightsEl.innerHTML = orbs
-        .map((_, i) => {
-          const pct = Math.round(weights[i] * 100);
-          return `<span class="weight-item"><span class="weight-dot" style="background:${colors.sources[i]}"></span>${names[i]} ${pct}%</span>`;
-        })
-        .join("");
-    }
-
-    function renderSequenceStrip() {
-      if (!stepGrid) return;
-      const colors = getThemeColors();
-      stepGrid.innerHTML = state.sequence
-        .map((laneIdx, stepIdx) => {
-          const color = colors.sources[laneIdx];
-          const bars = orbs[laneIdx].wave;
-          const isCurrent = state.playing && stepIdx === state.step;
-          const rects = bars
-            .map((h, bi) => {
-              const bh = Math.max(4, h * 24);
-              const y = (26 - bh) / 2;
-              return `<rect x="${bi * 5 + 1}" y="${y.toFixed(1)}" width="3" height="${bh.toFixed(1)}" rx="1.2" fill="${color}" opacity="0.88"/>`;
-            })
-            .join("");
-          return `<div class="step-cell${isCurrent ? " is-current" : ""}" role="listitem" style="background:color-mix(in srgb, ${color} 12%, var(--bg))" data-step="${stepIdx}">
-            <svg viewBox="0 0 46 26" aria-hidden="true">${rects}</svg>
-          </div>`;
-        })
-        .join("");
-    }
-
-    function updateReadout() {
-      if (!readoutEl) return;
-      const modeName =
-        state.routing === "gravity" ? t("pgGravity") : state.routing === "round-robin" ? t("pgRoundRobin") : t("pgRandom");
-      const transName = state.transition === "xfade" ? t("pgXfade") : t("pgChoke");
-      readoutEl.textContent = `${state.rate} · 116 BPM · ${modeName} · ${transName}`;
-    }
-
-    function getStepMs() {
-      switch (state.rate) {
-        case "1/4": return 517.24;
-        case "1/16": return 129.31;
-        case "1/8T": return 172.41;
-        case "1/8":
-        default: return 258.62;
-      }
-    }
-
-    function triggerRipple(nx, ny) {
-      state.ripple.nx = nx;
-      state.ripple.ny = ny;
-      state.ripple.r = 0.02;
-      state.ripple.alpha = 1.0;
-    }
-
-    function tickStep() {
-      const laneIdx = state.sequence[state.step];
-      const sliceIdx = state.slicePick[state.step];
-      const orb = orbs[laneIdx];
-      const colors = getThemeColors();
-
-      orb.pulse = 1.0;
-      orb.scaleVel += 0.14;
-      state.nucleusVel += 0.04;
-      triggerRipple(orb.nx, orb.ny);
-      if (!prefersReducedMotion && stemPulses.length < 10) {
-        stemPulses.push({ orbIdx: laneIdx, t: 0, color: colors.sources[laneIdx] });
-      }
-
-      triggerSliceAudio(laneIdx, sliceIdx, getStepMs() / 1000);
-
-      // Live 4-bar waveform inside Listen button tinted by active sound spore
-      if (playBtn) {
-        playBtn.style.setProperty("--active-lane-color", colors.sources[laneIdx]);
-        const w = orb.wave;
-        const offset = sliceIdx % w.length;
-        for (let b = 0; b < 4; b++) {
-          const val = 0.25 + w[(offset + b * 2) % w.length] * 0.75;
-          playBtn.style.setProperty(`--eq-${b}`, val.toFixed(2));
-        }
-      }
-
-      if (stepGrid) {
-        stepGrid.querySelectorAll(".step-cell").forEach((cell, idx) => {
-          cell.classList.toggle("is-current", idx === state.step);
-        });
-      }
-
-      state.step = (state.step + 1) % 16;
-    }
-
-    function restartClockIfPlaying() {
-      if (!state.playing) return;
-      clearInterval(state.timerId);
-      state.timerId = setInterval(tickStep, getStepMs());
-    }
-
-    function setPlaying(play) {
-      state.playing = play;
-      state.hasInteracted = true;
-      if (playBtn) {
-        playBtn.setAttribute("aria-pressed", String(play));
-        playBtn.classList.toggle("is-playing", play);
-      }
-      if (playLabel) playLabel.textContent = play ? t("pgStop") : t("pgPlay");
-
-      if (play) {
-        ensureAudio();
-        tickStep();
-        state.timerId = setInterval(tickStep, getStepMs());
-      } else {
-        clearInterval(state.timerId);
-        state.timerId = null;
-        if (stepGrid) {
-          stepGrid.querySelectorAll(".step-cell.is-current").forEach((c) => c.classList.remove("is-current"));
-        }
-      }
-    }
-
-    function triggerCollide() {
-      state.hasInteracted = true;
-      state.seed = (state.seed * 1664525 + 1013904223) >>> 0;
-      state.collideFlash = 1.0;
-      state.nucleusScale = 0.86;
-      state.nucleusVel = 0.22;
-      triggerRipple(0.5, 0.5);
-
-      // Sync ✳︎ rotation + concentric ripple inside Collide button
-      if (collideBtn && !prefersReducedMotion) {
-        collideAngle += 135;
-        collideBtn.style.setProperty("--collide-rot", `${collideAngle}deg`);
-        if (collideRipple) {
-          collideRipple.classList.remove("is-rippling");
-          void collideRipple.offsetWidth;
-          collideRipple.classList.add("is-rippling");
-        }
-      }
-
-      regenerateSequence();
-    }
-
-    function renderFrame() {
-      const rect = viewport.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cw = Math.max(300, rect.width);
-      const ch = Math.max(260, rect.height);
-      const pw = Math.round(cw * dpr);
-      const ph = Math.round(ch * dpr);
-
-      const colors = getThemeColors();
-      const weights = computeGravityWeights();
-      const names = t("orbNames");
-      const roles = t("orbRoles");
-
-      // 1. Render GPU WebGL2 Metaball + Refraction Ripple Field
-      if (glField) {
-        const orbFloats = new Float32Array(16);
-        const colFloats = new Float32Array(12);
-        for (let i = 0; i < 4; i++) {
-          const rNorm = (0.068 + weights[i] * 0.028) * orbs[i].scale + orbs[i].pulse * 0.01;
-          orbFloats[i * 4 + 0] = orbs[i].nx;
-          orbFloats[i * 4 + 1] = orbs[i].ny;
-          orbFloats[i * 4 + 2] = rNorm;
-          orbFloats[i * 4 + 3] = orbs[i].pulse;
-
-          const rgb = hexToRgb01(colors.sources[i]);
-          colFloats[i * 3 + 0] = rgb[0];
-          colFloats[i * 3 + 1] = rgb[1];
-          colFloats[i * 3 + 2] = rgb[2];
-        }
-        const rippleArr = new Float32Array([state.ripple.nx, state.ripple.ny, state.ripple.r, state.ripple.alpha]);
-        const nucleusR = (0.088 + state.collideFlash * 0.012) * state.nucleusScale;
-        glField.render(pw, ph, state.time, currentTheme === "dark", activeChapter, orbFloats, colFloats, rippleArr, nucleusR, state.collideFlash);
-      }
-
-      // 2. Render Crisp 2D Overlay (Verlet LFO Threads, Waveforms, Labels)
-      if (ovCanvas.width !== pw || ovCanvas.height !== ph) {
-        ovCanvas.width = pw;
-        ovCanvas.height = ph;
-      }
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, cw, ch);
-
-      if (!glField) {
-        // Fallback ground if WebGL2 unavailable
-        ctx.fillStyle = colors.bg;
-        ctx.fillRect(0, 0, cw, ch);
-      }
-
-      const cx = cw * 0.5;
-      const cy = ch * 0.5;
-
-      // Verlet LFO 1 & 2 flexible threads (more prominent in chapter 2 = Orbital LFOs)
-      const lfoBoost = activeChapter === 2 ? 1.0 : 0.6;
-      const lfo1Anchor = { x: Math.max(30, cw * 0.075), y: ch * 0.34 };
-      const lfo2Anchor = { x: Math.max(30, cw * 0.075), y: ch * 0.66 };
-      const orb0Pos = { x: orbs[0].nx * cw, y: orbs[0].ny * ch };
-
-      if (!prefersReducedMotion) {
-        stepVerletChain(lfoChain1, lfo1Anchor.x + 15, lfo1Anchor.y, orb0Pos.x, orb0Pos.y, Math.sin(state.time * 2.2) * 0.25);
-        stepVerletChain(lfoChain2, lfo2Anchor.x + 15, lfo2Anchor.y, cx, cy, Math.cos(state.time * 1.5) * 0.22);
-      }
-
-      function drawChain(pts, color) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = activeChapter === 2 ? 1.8 : 1.25;
-        ctx.globalAlpha = lfoBoost;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length - 1; i++) {
-          const xc = (pts[i].x + pts[i + 1].x) * 0.5;
-          const yc = (pts[i].y + pts[i + 1].y) * 0.5;
-          ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
-        }
-        ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-
-      drawChain(lfoChain1, colors.lfo1);
-      drawChain(lfoChain2, colors.lfo2);
-
-      // LFO handles
-      [
-        { pos: lfo1Anchor, color: colors.lfo1, label: "LFO 1" },
-        { pos: lfo2Anchor, color: colors.lfo2, label: "LFO 2" }
-      ].forEach((lfo, idx) => {
-        ctx.fillStyle = colors.surface;
-        ctx.strokeStyle = lfo.color;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(lfo.pos.x, lfo.pos.y, 15, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.beginPath();
-        for (let px = -7; px <= 7; px++) {
-          const ph = (px / 7) * Math.PI + state.time * (idx === 0 ? 1.8 : 0.9);
-          const py = idx === 0 ? Math.sin(ph) * 4 : Math.sin(ph) >= 0 ? -3.4 : 3.4;
-          if (px === -7) ctx.moveTo(lfo.pos.x + px, lfo.pos.y + py);
-          else ctx.lineTo(lfo.pos.x + px, lfo.pos.y + py);
-        }
-        ctx.stroke();
-
-        ctx.fillStyle = colors.inkMuted;
-        ctx.font = '500 11px "StarlightLatin", sans-serif';
-        ctx.textAlign = "center";
-        ctx.fillText(lfo.label, lfo.pos.x, lfo.pos.y + 27);
-      });
-
-      // Relay signal beads along stems
-      stemPulses.forEach((sp) => {
-        const o = orbs[sp.orbIdx];
-        const ox = o.nx * cw;
-        const oy = o.ny * ch;
-        const px = ox + (cx - ox) * sp.t;
-        const py = oy + (cy - oy) * sp.t;
-        ctx.fillStyle = sp.color;
-        ctx.globalAlpha = (1 - sp.t) * 0.92;
-        ctx.beginPath();
-        ctx.arc(px, py, 3.6, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      // Center COLLIDE label (Inter for EN, Noto Sans SC for ZH, never < 11px)
-      const canvasFontStack = currentLang === "zh" ? '"StarlightLatin", "StarlightCJK", sans-serif' : '"StarlightLatin", sans-serif';
-      ctx.fillStyle = colors.ink;
-      ctx.font = '600 17px "StarlightLatin", sans-serif';
-      ctx.textAlign = "center";
-      ctx.fillText("*", cx, cy - 1);
-      ctx.font = `600 11px ${canvasFontStack}`;
-      ctx.fillStyle = colors.inkSecondary;
-      ctx.fillText(t("pgCollideLabel"), cx, cy + 15);
-
-      // Spore internal waveforms, freeze rings, and labels
-      orbs.forEach((orb, i) => {
-        const ox = orb.nx * cw;
-        const oy = orb.ny * ch;
-        const col = colors.sources[i];
-        const rPx = (0.068 + weights[i] * 0.028) * ch * orb.scale;
-
-        // Frozen dashed indicator ring
-        if (orb.frozen || activeChapter === 3) {
-          ctx.save();
-          ctx.strokeStyle = col;
-          ctx.lineWidth = orb.frozen ? 1.6 : 1.0;
-          ctx.globalAlpha = orb.frozen ? 0.9 : 0.35;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.arc(ox, oy, rPx + 6, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Internal waveform bars
-        const barCount = orb.wave.length;
-        const totalW = rPx * 1.15;
-        const stepX = totalW / barCount;
-        ctx.fillStyle = col;
-        ctx.globalAlpha = 0.92;
-        orb.wave.forEach((amp, bi) => {
-          const bh = Math.max(3.5, amp * rPx * 0.72 * (1 + orb.pulse * 0.22));
-          const bx = ox - totalW / 2 + bi * stepX + 1;
-          ctx.fillRect(bx, oy - bh / 2, Math.max(2, stepX - 2), bh);
-        });
-        ctx.globalAlpha = 1;
-
-        if (i === 0 && !state.hasInteracted && !prefersReducedMotion) {
-          ctx.fillStyle = colors.inkMuted;
-          ctx.font = `500 11px ${canvasFontStack}`;
-          ctx.textAlign = "center";
-          ctx.fillText(t("pgDragCue"), ox, oy - rPx - 10);
-        }
-
-        const pct = Math.round(weights[i] * 100);
-        ctx.fillStyle = colors.ink;
-        ctx.font = `500 12.5px ${canvasFontStack}`;
-        ctx.textAlign = "center";
-        ctx.fillText(names[i], ox, oy + rPx + 18);
-
-        ctx.fillStyle = orb.frozen ? col : colors.inkMuted;
-        ctx.font = `400 11px ${canvasFontStack}`;
-        const sub = orb.frozen ? `${t("pgFrozenTag")} · ${pct}%` : `${roles[i]} · ${pct}%`;
-        ctx.fillText(sub, ox, oy + rPx + 32);
-      });
-
-      ctx.restore();
-    }
-
-    function stepPhysics() {
-      if (!prefersReducedMotion) state.time += 0.016;
-
-      const nForce = (1.0 - state.nucleusScale) * 0.22;
-      state.nucleusVel = (state.nucleusVel + nForce) * 0.72;
-      state.nucleusScale += state.nucleusVel;
-      if (Math.abs(1 - state.nucleusScale) < 0.001 && Math.abs(state.nucleusVel) < 0.001) {
-        state.nucleusScale = 1;
-        state.nucleusVel = 0;
-      }
-
-      state.collideFlash = Math.max(0, state.collideFlash - 0.05);
-
-      if (state.ripple.alpha > 0.005) {
-        state.ripple.r += 0.012;
-        state.ripple.alpha *= 0.94;
-      } else {
-        state.ripple.alpha = 0;
-      }
-
-      orbs.forEach((o) => {
-        const f = (1.0 - o.scale) * 0.24;
-        o.scaleVel = (o.scaleVel + f) * 0.72;
-        o.scale += o.scaleVel;
-        if (Math.abs(1 - o.scale) < 0.001 && Math.abs(o.scaleVel) < 0.001) {
-          o.scale = 1;
-          o.scaleVel = 0;
-        }
-        o.pulse = Math.max(0, o.pulse - 0.065);
-      });
-
-      for (let i = stemPulses.length - 1; i >= 0; i--) {
-        stemPulses[i].t += 0.06;
-        if (stemPulses[i].t >= 1) stemPulses.splice(i, 1);
-      }
-    }
-
-    function animate() {
-      stepPhysics();
-      renderFrame();
-      requestAnimationFrame(animate);
-    }
-
-    // Pointer Interaction on Overlay Canvas
-    function pointerCoords(e) {
-      const rect = ovCanvas.getBoundingClientRect();
-      return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height };
-    }
-
-    function hitTestOrb(x, y, w, h) {
-      for (let i = orbs.length - 1; i >= 0; i--) {
-        if (Math.hypot(x - orbs[i].nx * w, y - orbs[i].ny * h) <= 44) return i;
-      }
-      return null;
-    }
-
-    function hitTestCenter(x, y, w, h) {
-      return Math.hypot(x - w * 0.5, y - h * 0.5) <= 42;
-    }
-
-    ovCanvas.addEventListener("pointerdown", (e) => {
-      const { x, y, w, h } = pointerCoords(e);
-      const orbIdx = hitTestOrb(x, y, w, h);
-      if (orbIdx !== null) {
-        state.hasInteracted = true;
-        state.draggingOrb = orbIdx;
-        orbs[orbIdx].scale = 0.9;
-        ovCanvas.classList.add("is-dragging");
-        ovCanvas.setPointerCapture(e.pointerId);
-        return;
-      }
-      if (hitTestCenter(x, y, w, h)) triggerCollide();
-    });
-
-    ovCanvas.addEventListener("pointermove", (e) => {
-      const { x, y, w, h } = pointerCoords(e);
-      if (state.draggingOrb !== null) {
-        const orb = orbs[state.draggingOrb];
-        orb.nx = Math.max(0.16, Math.min(0.88, x / w));
-        orb.ny = Math.max(0.16, Math.min(0.84, y / h));
-        regenerateSequence();
-        return;
-      }
-      state.hoverOrb = hitTestOrb(x, y, w, h);
-      state.hoverCenter = state.hoverOrb === null && hitTestCenter(x, y, w, h);
-      ovCanvas.style.cursor = state.hoverOrb !== null ? "grab" : state.hoverCenter ? "pointer" : "default";
-    });
-
-    function releaseDrag(e) {
-      if (state.draggingOrb !== null) {
-        orbs[state.draggingOrb].scaleVel += 0.15;
-        state.draggingOrb = null;
-        ovCanvas.classList.remove("is-dragging");
-        try { ovCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
-      }
-    }
-
-    ovCanvas.addEventListener("pointerup", releaseDrag);
-    ovCanvas.addEventListener("pointercancel", releaseDrag);
-
-    ovCanvas.addEventListener("dblclick", (e) => {
-      const { x, y, w, h } = pointerCoords(e);
-      const orbIdx = hitTestOrb(x, y, w, h);
-      if (orbIdx !== null) {
-        state.hasInteracted = true;
-        orbs[orbIdx].frozen = !orbs[orbIdx].frozen;
-        orbs[orbIdx].scaleVel += 0.14;
-        triggerRipple(orbs[orbIdx].nx, orbs[orbIdx].ny);
-      }
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && state.playing) setPlaying(false);
-    });
-
-    playBtn?.addEventListener("click", () => setPlaying(!state.playing));
-    heroListenBtn?.addEventListener("click", () => {
-      if (!state.playing) setPlaying(true);
-    });
-    collideBtn?.addEventListener("click", triggerCollide);
-
-    rateGroup?.querySelectorAll(".flat-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        rateGroup.querySelectorAll(".flat-btn").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        state.rate = btn.dataset.rate || "1/8";
-        updateReadout();
-        restartClockIfPlaying();
-        syncGlider(rateGroup, true);
-      });
-    });
-
-    routingGroup?.querySelectorAll(".flat-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        routingGroup.querySelectorAll(".flat-btn").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        state.routing = btn.dataset.routing || "gravity";
-        regenerateSequence();
-        syncGlider(routingGroup, true);
-      });
-    });
-
-    transitionGroup?.querySelectorAll(".flat-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        transitionGroup.querySelectorAll(".flat-btn").forEach((b) => b.classList.remove("is-active"));
-        btn.classList.add("is-active");
-        state.transition = btn.dataset.transition || "xfade";
-        updateReadout();
-        syncGlider(transitionGroup, true);
-      });
-    });
-
-    regenerateSequence();
-    animate();
-
-    return {
-      onChapterChange(chIdx) {
-        if (prefersReducedMotion) return;
-        const colors = getThemeColors();
-        if (chIdx === 0) {
-          // Gravity pulse inward
-          triggerRipple(0.5, 0.5);
-          orbs.forEach((o) => { o.scaleVel += 0.08; });
-        } else if (chIdx === 1) {
-          // Visual relay sweep across all 4 spores
-          orbs.forEach((o, i) => {
-            setTimeout(() => {
-              o.pulse = 0.9;
-              o.scaleVel += 0.11;
-              if (stemPulses.length < 12) stemPulses.push({ orbIdx: i, t: 0, color: colors.sources[i] });
-            }, i * 110);
-          });
-        } else if (chIdx === 2) {
-          // Orbital LFO breath ripple on Orb 0 & center
-          triggerRipple(orbs[0].nx, orbs[0].ny);
-          orbs[0].scaleVel += 0.14;
-          state.nucleusVel += 0.1;
-        } else if (chIdx === 3) {
-          // Harmony & Freeze resonant ring
-          triggerRipple(0.5, 0.5);
-          state.collideFlash = 0.65;
-          orbs.forEach((o) => { o.pulse = 0.6; });
-        }
-      },
-      refreshLabels() {
-        if (playLabel) playLabel.textContent = state.playing ? t("pgStop") : t("pgPlay");
-        renderWeights();
-        updateReadout();
-        updateChapterIndicator();
-      }
-    };
-  })();
-
-  applyTheme(currentTheme);
-  applyLanguage(currentLang);
+    b.ondblclick=()=>{if(state.scene===1){state.locks[i]=!state.locks[i];compose(false)}};
+  });
+  language();fromUrl();window.startUniverse(state,prefersReducedMotion);
 })();
